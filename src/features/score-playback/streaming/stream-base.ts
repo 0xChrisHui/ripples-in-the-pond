@@ -29,6 +29,12 @@ export class HtmlScoreBaseStream implements ScoreBaseStream {
     const revision = this.revision;
     await this.primed;
     if (revision !== this.revision) throw new DOMException('播放请求已取消', 'AbortError');
+    const durationMs = this.durationMs();
+    if (durationMs > 0 && offsetMs >= durationMs) {
+      this.audio.currentTime = durationMs / 1000;
+      this.audio.pause();
+      return;
+    }
     this.audio.currentTime = offsetMs / 1000;
     this.audio.muted = false;
     await this.audio.play();

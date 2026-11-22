@@ -13,6 +13,7 @@ export type ArchiveRecording = {
   track?: Track;
   events?: KeyEvent[];
   eventCount: number;
+  packWanted?: boolean;
   uploadFailed?: boolean;
   awaitingRefresh?: boolean;
   /** 显示用标题（随语言切换）；title 保留中文原值供缓存与旧逻辑使用 */
@@ -52,6 +53,7 @@ export function recordingsFrom(
     track: score.track,
     events: score.events,
     eventCount: score.eventCount,
+    packWanted: score.packWanted,
   }));
   const remoteIds = new Set(server.map((score) => score.id));
   const waiting = uploaded.filter((row) => (

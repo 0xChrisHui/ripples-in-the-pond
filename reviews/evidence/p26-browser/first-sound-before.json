@@ -1,0 +1,59 @@
+{
+  "schema": "p15-i.score-start.v2",
+  "measuredAt": "2026-11-21T05:53:53.529Z",
+  "siteBase": "http://127.0.0.1:3128",
+  "cacheBoundary": "cold 每次清 HTTP/Cache Storage；hot 连续完整导航且不清缓存",
+  "cold": {
+    "requested": 1,
+    "valid": 0,
+    "shellP50Ms": null,
+    "shellP95Ms": null,
+    "resourceP50Ms": null,
+    "resourceP95Ms": null,
+    "firstSoundP50Ms": null,
+    "firstSoundP95Ms": null,
+    "shellToSoundP50Ms": null,
+    "shellToSoundP95Ms": null,
+    "samples": [
+      {
+        "classification": "cold",
+        "index": 1,
+        "tokenId": 1,
+        "error": "Score #1 首声排程 超过 45000ms",
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        ],
+        "pageErrors": []
+      }
+    ]
+  },
+  "hot": {
+    "requested": 1,
+    "valid": 0,
+    "shellP50Ms": null,
+    "shellP95Ms": null,
+    "resourceP50Ms": null,
+    "resourceP95Ms": null,
+    "firstSoundP50Ms": null,
+    "firstSoundP95Ms": null,
+    "shellToSoundP50Ms": null,
+    "shellToSoundP95Ms": null,
+    "samples": [
+      {
+        "classification": "hot",
+        "index": 1,
+        "tokenId": 1,
+        "error": "Score #1 首声排程 超过 45000ms",
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        ],
+        "pageErrors": []
+      }
+    ]
+  },
+  "pass": false
+}

@@ -1,0 +1,93 @@
+通过 R17：真实键盘 Tab 和 Shift+Tab 环绕、Escape 关闭并恢复触发按钮焦点。
+通过 R18：链上零余额时按钮不可用，Anvil 补余额后从同一弹窗重新估算并启用。
+通过 ETH 自付拒签与重试：模拟钱包返回 4001，登记发送标记清除，重试保留原订单。
+node : 页面等待超时：document.querySelector('.self-mint-status')?.dataset.status==='success'
+所在位置 行:11 字符: 3
++   node "scripts/p26/browser/$($entry[0]).mjs" *> $out
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (页面等待超时：document...tus==='success':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+页面摘要 ← 返回水塘
+艺术家
+详情
+CN
+/
+EN
+我的音乐
+登出
+我的唱片
+1
+暂无法核实
+暂无法核实 · 说明
+
+01
+
+P26 本地录音
+
+Ethereum · 自付 Gas
+
+等待钱包确认
+查看进度
+→
+OP
+铸造网络
+OP Sepolia
+待铸造
+2
+
+01
+
+P26 录音甲 · 第 1 次录音
+23:49:26 后消失
+播放
+ERC-6551同步开通
+铸造唱片
+→
+
+02
+
+P26 录音乙 · 第 1 次录音
+23:49:26 后消失
+播放
+ERC-6551同步开通
+铸造唱片
+→
+收藏
+0
+收藏尚无记录
+
+收藏的声音会留在这里。
+
+铸造记录
+1
+P26 本地录音
+
+Sepolia · 唱片 · 2026/11/21 13:32:38
+
+处理中
+SELF-PAID SCORE
+Sepolia
+×
+
+RESERVED EDITION · 未铸造 TOKEN #262601
+
+链上铸造成功
+
+正在等待永久资源同步到可读取网关，完成后会自动开放作品。无需再次支付 Gas。
+
+网络
+Sepolia
+接收钱包
+0x90F79b…93b906
+SCORENFT
+0x5FbDB2…180aa3
+↗
+ORDER ID
+0xbcbcbc…bcbcbc
+交易
+0xc81b2f…c3a348
+↗
+刷新状态
+上次读取 13:54:10
+页面异常 []

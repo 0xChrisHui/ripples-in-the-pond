@@ -18,6 +18,7 @@
 'use strict';
 
 const path = require('path');
+const { projectPath, isApiPath } = require('./project-path');
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -29,22 +30,9 @@ function readStdin() {
   });
 }
 
-function normalizePath(p) {
-  return p.replace(/\\/g, '/');
-}
-
-function isFrontendFile(filePath) {
-  const norm = normalizePath(filePath);
-  // 后端：API Route 和明确标记为 server-only 的 lib
-  if (norm.includes('/src/app/api/')) return false;
-  if (norm.endsWith('/operator-wallet.ts')) return false;
-  // 不在 src/ 下的不算前端（合约、脚本等）
-  if (!norm.includes('/src/')) return false;
-  return true;
-}
-
-function isCronFile(filePath) {
-  return normalizePath(filePath).includes('/src/app/api/cron/');
+function isFrontendFile(relative) {
+  return !isApiPath(relative) && !relative.endsWith('/operator-wallet.ts')
+    && /^(?:src|app)\//.test(relative);
 }
 
 /**
@@ -53,11 +41,26 @@ function isCronFile(filePath) {
  */
 function checkContent(filePath, content) {
   const violations = [];
-  const norm = normalizePath(filePath);
+  const relative = projectPath(filePath);
   const lines = content.split('\n');
 
   lines.forEach((line, idx) => {
     const lineNum = idx + 1;
+
+    // 在跳过注释之前检查占位标记。
+    if (
+      /(?:\/\/|\/\*+|^\s*\*)\s*TODO\b/i.test(line) ||
+      /(?:\/\/|\/\*+|^\s*\*)\s*FIXME\b/i.test(line) ||
+      /(?:\/\/|\/\*+|^\s*\*)\s*XXX\b/i.test(line) ||
+      /(?:\/\/|\/\*+|^\s*\*)\s*implement\s+later/i.test(line) ||
+      /(?:\/\/|\/\*+|^\s*\*)\s*待实现/i.test(line)
+    ) {
+      violations.push({
+        rule: '禁止留 TODO / FIXME / 占位符',
+        line: lineNum,
+        snippet: line.trim(),
+      });
+    }
 
     // 跳过单行注释行（避免误判文档/解释里出现的关键字）
     // 注：不处理多行注释 /* ... */，因为简单且很少有人在多行注释里写 import
@@ -67,7 +70,7 @@ function checkContent(filePath, content) {
     }
 
     // 1. 前端文件不能 import operator-wallet 或 OPERATOR_PRIVATE_KEY
-    if (isFrontendFile(filePath)) {
+    if (isFrontendFile(relative)) {
       if (
         /from\s+['"][^'"]*operator-wallet['"]/.test(line) ||
         /import\s+.*operator-wallet/.test(line)
@@ -101,7 +104,7 @@ function checkContent(filePath, content) {
     }
 
     // 3. API Route（非 cron）不能 await waitForTransactionReceipt
-    if (norm.includes('/src/app/api/') && !isCronFile(filePath)) {
+    if (isApiPath(relative) && !/^(?:src\/)?app\/api\/cron\//.test(relative)) {
       if (/await\s+.*waitForTransactionReceipt/.test(line)) {
         violations.push({
           rule: 'API Route 禁止 await 链上确认（违反乐观 UI 架构）',
@@ -109,21 +112,6 @@ function checkContent(filePath, content) {
           snippet: line.trim(),
         });
       }
-    }
-
-    // 4. 占位符
-    if (
-      /\/\/\s*TODO\b/i.test(line) ||
-      /\/\/\s*FIXME\b/i.test(line) ||
-      /\/\/\s*XXX\b/i.test(line) ||
-      /\/\/\s*implement\s+later/i.test(line) ||
-      /\/\/\s*待实现/i.test(line)
-    ) {
-      violations.push({
-        rule: '禁止留 TODO / FIXME / 占位符',
-        line: lineNum,
-        snippet: line.trim(),
-      });
     }
 
     // 5. console.log(process.env)

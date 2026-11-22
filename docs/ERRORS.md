@@ -912,3 +912,29 @@
 - 单轮只读审查用真实Echo引擎复现：旧AudioContext.close迟到后，旧load可覆盖新输入或复活卸载状态。增加await后的generation检查，延迟close切输入/销毁回归先失败后通过。
 - 新增网络等待会使resume拒绝被延迟处理；在手势内调用后立即await，授权被拒时不发音频请求。新增回归失败后修复通过。
 - 浏览器采集器遇到Next资源计时中空name，URL解析报错；定位为空计时项，采集时过滤并保留真实音频断言。此为验收脚本问题，非产品异常。
+
+### 2026-11-21 P26 本地验证
+
+- Git Bash 启动退出 0xC0000142。改从 PowerShell 分项运行后拿到类型、Lint、业务 Gate 和合约结果。
+- SWC 拒绝 Windows 沙箱默认缓存和试用的自定义缓存的权限配置。npm 与生产 Supabase 的域名解析也失败，依赖升级、生产构建及生产只读检查未完成。
+- 兼容账本测试使用默认 Windows 临时目录时原子改名失败。将该测试的临时目录设到工作区允许的位置后通过。[P26 验收记录](../playbook/phase-26/02-verification.md)
+
+### 2026-11-21 P26 R03 升级后的 Lint
+
+- `npm run lint` 报出 20 个错误和 4 条警告。`eslint-config-next` 16.4.6 将 React Hooks 插件从锁文件中的 7.0.1 升至 7.1.1，报错集中在 `set-state-in-effect`、`refs` 和 `immutability`。类型检查与生产构建通过。按校验失败规则停止修改，后续处理待定。[R03 本地复验](../playbook/phase-26/02-verification.md#2026-11-21-r03-本地复验)
+
+### 2026-11-21 P26 R34 上传开始后的撤销
+
+- 原版 068 无法区分尚未上传与已调用但尚无交易编号的占用。隔离 PostgreSQL 断言以 SQLSTATE `P0004` 失败。068 现在在外部调用之前写入开始时间，撤销时与开始使用同一队列行锁，旧占用保守保留。复验确认并发开始与撤销最多有一项成功。[原失败和复验](../playbook/phase-26/02-verification.md#2026-11-21-postgresql-隔离验收)
+
+### 2026-11-21 P26 浏览器验收
+
+- Edge 临时配置与 Next.js 构建共用 `.next` 路径，清理时 Windows 返回 `EBUSY`。P26 浏览器改用系统临时目录及独立调试端口，生产构建复跑通过。[验收记录](../playbook/phase-26/02-verification.md#2026-11-21-浏览器与钱包隔离验收)
+- R39 的测量读取了常驻 Pond 页面通用 `main`，故障注入后两轮都等待超时。改用唱片页的 `main[data-playback-state]` 后，两次直接读到 `error`，有效样本均为 0。[修复前](../reviews/evidence/p26-browser/first-sound-before.json) · [修复后](../reviews/evidence/p26-browser/first-sound-error.json)
+
+### 2026-11-22 P26 隔离收尾
+
+- 隔离 Next 预览访问 Google 字体资源时 TLS 失败。隔离副本改用先前构建中的同字体文件，页面复测通过。Edge 启动后偶发 CDP `ECONNREFUSED`，P26 探测上限调整为 25 秒。
+- R33 真实回滚可读，但重发因 Redis 缺失报 `Failed to parse URL from /pipeline`。补齐隔离 Redis 协议后，复验同一订单重新发送和未知广播保护。R35 初验也受共享状态请求 500 影响，修好夹具后用两个视口重跑，全流程退出 0。
+- R13 曲号 1 在原隔离库缺记录，准备 RPC 拒绝。用该库实际存在的曲号 6 重跑。R25 隔离资源使用 decoder 合同要求的精确 MIME。R27 把镜像地址改到同源预览后，实际重播并再次提交微光效果。[复验证据](../playbook/phase-26/02-verification.md#2026-11-22-收尾实测)
+- 手机局域网入口在开发模式只渲染初始页。隔离副本补齐 HTTP 局域网场景UUID 后，换成独立构建上游并开放必要的录音事件读取。实际手机视口经局域网入口开始试听。[初播复测](../reviews/evidence/p26-closeout/phone-browser-built.log)

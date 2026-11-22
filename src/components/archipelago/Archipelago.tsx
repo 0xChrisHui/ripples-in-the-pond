@@ -7,7 +7,7 @@ import { useAuth } from '@/src/hooks/useAuth';
 import { fetchMyNFTs } from '@/src/data/nfts-source';
 import { addCachedMintedId, getCachedMintedIds, setCachedMintedIds } from '@/src/lib/nft-cache';
 import SphereCanvas from './SphereCanvas';
-import { GROUPS, type GroupId, getGroupTargetCount, getGroupTracks, padTracksToTarget } from './sphere-config';
+import { GROUPS, type GroupId, getGroupTargetCount, getGroupTracks, limitTracksToTarget } from './sphere-config';
 import { DEFAULT_EFFECTS, type EffectsConfig } from './effects-config';
 import AmbientLayers from './effects/ambient/AmbientLayers';
 
@@ -64,7 +64,7 @@ export default function Archipelago({ fullscreen = false, effects = DEFAULT_EFFE
 
   useEffect(() => {
     if (tracks.length === 0) return;
-    const padded = padTracksToTarget(getGroupTracks(currentGroupId, tracks), getGroupTargetCount(currentGroupId));
+    const padded = limitTracksToTarget(getGroupTracks(currentGroupId, tracks), getGroupTargetCount(currentGroupId));
     let cancelled = false;
     const queue = padded.filter((t) => t.audio_url);
     const workers = Array.from({ length: 6 }, async () => {

@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-22",
+  "target": "production",
+  "method": "Supabase SQL, BEGIN READ ONLY",
+  "checks": {
+    "065_deadline_guard": false,
+    "066_separate_update": false,
+    "067_user_lock": false,
+    "068_start_column": false,
+    "068_start_rpc": false,
+    "068_cancel_rpc": false,
+    "069_publish_rpc": false,
+    "active_legacy_scores": 0
+  },
+  "remoteMain": "fc7a04401e8feb03322ba019693be621a5a8499a",
+  "push": "held: schema prerequisites absent"
+}

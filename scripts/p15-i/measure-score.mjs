@@ -67,8 +67,8 @@ async function sample(cdp, tokenId, classification, index) {
       30_000, `Score #${tokenId} 页面主体`);
     await clickWhenHandled(cdp, '.record-anchor__visual', 5_000);
     await waitFor(cdp, `performance.getEntriesByName('p15:first-sound-scheduled').length>0
-      ||document.querySelector('main')?.dataset.playbackState==='error'`, 45_000, `Score #${tokenId} 首声排程`);
-    const beforeClick = await cdp.evaluate(`(() => { const main=document.querySelector('main');
+      ||document.querySelector('main[data-playback-state]')?.dataset.playbackState==='error'`, 45_000, `Score #${tokenId} 首声排程`);
+    const beforeClick = await cdp.evaluate(`(() => { const main=document.querySelector('main[data-playback-state]');
       const nav=performance.getEntriesByType('navigation')[0];
       return { state:main?.dataset.playbackState??null, shellAt:${shellAt}, responseStart:nav?.responseStart??null,
         domContentLoaded:nav?.domContentLoadedEventEnd??null,
@@ -76,7 +76,7 @@ async function sample(cdp, tokenId, classification, index) {
         audioResources:performance.getEntriesByType('resource').filter((item)=>
           item.name.includes('/media/')||item.name.includes('ardrive.net')||item.name.includes('arweave'))
           .map((item)=>({name:item.name,duration:item.duration,transferSize:item.transferSize})) }; })()`);
-    const afterClick = await cdp.evaluate(`(() => { const main=document.querySelector('main');
+    const afterClick = await cdp.evaluate(`(() => { const main=document.querySelector('main[data-playback-state]');
       const mark=(name)=>performance.getEntriesByName(name).at(-1)?.startTime??null;
       const intent=mark('p15:audio-intent'),scheduled=mark('p15:first-sound-scheduled');
       return {state:main?.dataset.playbackState??null,decodeMs:Number(main?.dataset.decodeMs)||null,
@@ -85,20 +85,24 @@ async function sample(cdp, tokenId, classification, index) {
         allResourcesAt:mark('p15:score-all-resources-ready'),
         intentToScheduledMs:intent==null||scheduled==null?null:scheduled-intent,
         shellToScheduledMs:scheduled==null?null:scheduled-${shellAt}};})()`);
-    return { classification, index, tokenId, beforeClick, afterClick,
-      consoleErrors: cdp.consoleErrors.slice(starts.console), pageErrors: cdp.pageErrors.slice(starts.page) };
+    const pageErrors = cdp.pageErrors.slice(starts.page);
+    const successful = ['playing', 'ended'].includes(afterClick.state)
+      && Number.isFinite(afterClick.intentToScheduledMs) && afterClick.intentToScheduledMs >= 0 && pageErrors.length === 0;
+    return { classification, index, tokenId, beforeClick, afterClick, successful,
+      consoleErrors: cdp.consoleErrors.slice(starts.console), pageErrors };
   } catch (error) {
     return { classification, index, tokenId, error: errorText(error),
       consoleErrors: cdp.consoleErrors.slice(starts.console), pageErrors: cdp.pageErrors.slice(starts.page) };
   }
 }
 function summary(samples) {
-  const values = (path) => samples.map(path).filter(Number.isFinite);
+  const valid = samples.filter((item) => item.successful);
+  const values = (path) => valid.map(path).filter(Number.isFinite);
   const load = values((item) => item.beforeClick?.resourceLoadMs);
   const first = values((item) => item.afterClick?.firstSoundExpectedMs);
   const perceived = values((item) => item.afterClick?.shellToScheduledMs);
   const shell = values((item) => item.beforeClick?.shellAt);
-  return { requested: samples.length, valid: samples.filter((item) => !item.error).length,
+  return { requested: samples.length, valid: valid.length,
     shellP50Ms: percentile(shell, .5), shellP95Ms: percentile(shell, .95),
     resourceP50Ms: percentile(load, .5), resourceP95Ms: percentile(load, .95),
     firstSoundP50Ms: percentile(first, .5), firstSoundP95Ms: percentile(first, .95),

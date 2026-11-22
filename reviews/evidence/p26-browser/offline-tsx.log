@@ -1,0 +1,17 @@
+P22 pack tests: ok
+✔ scripts\p22\pack.test.ts (11874.1898ms)
+✔ 真实订单客户端：授权返回后意图失效，不进入钱包发送器 (9.5922ms)
+✔ 真实发送器：失效意图在切链、预检后或attempt后均不得弹签名 (359.2258ms)
+✔ 真实发送器：钱包已返回hash后意图失效仍完成恢复记账 (23.5218ms)
+✔ 五类池塘全部20个方向按各自generation交接，重复ready幂等 (1.3046ms)
+✔ 退场与入场互补，快速反向从当前亮度续接，无跳变 (0.2754ms)
+✔ 原曲、Echo、恢复地址不会误被当作私人档案或Score (0.127ms)
+✔ P21：/lens 是首页别名，/ ↔ /lens 不开事务，只让 href 跟上地址栏 (0.1696ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23178.3195

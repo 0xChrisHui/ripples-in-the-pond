@@ -88,22 +88,21 @@ export async function markSuccess(
 }
 
 /** retry 未耗尽 → reset 为 pending；已耗尽 → markFailed(safe_retry) */
-export async function resetToPending(jobId: string, retryCount: number) {
-  if (retryCount + 1 >= MAX_RETRY) {
-    await markFailed(
-      jobId,
-      'safe_retry',
-      `retry exhausted (${retryCount + 1}/${MAX_RETRY})`,
-    );
-    return;
-  }
-  await supabaseAdmin
+export async function resetToPending(jobId: string, retryCount: number, txHash: string | null) {
+  const exhausted = retryCount + 1 >= MAX_RETRY;
+  const query = supabaseAdmin
     .from('mint_queue')
     .update({
-      status: 'pending',
+      status: exhausted ? 'failed' : 'pending',
+      failure_kind: exhausted ? 'safe_retry' : null,
       tx_hash: null,
-      retry_count: retryCount + 1,
+      mint_attempted_at: null,
+      retry_count: exhausted ? retryCount : retryCount + 1,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', jobId);
+    .eq('id', jobId).eq('status', 'minting_onchain').eq('retry_count', retryCount);
+  const { error } = await (txHash
+    ? query.eq('tx_hash', txHash)
+    : query.is('tx_hash', null).is('mint_attempted_at', null));
+  if (error) throw error;
 }

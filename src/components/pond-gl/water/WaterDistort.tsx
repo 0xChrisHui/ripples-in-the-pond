@@ -113,6 +113,8 @@ export default function WaterDistort(
     [content, heightA, spheresInit],
   );
   const quadCam = useMemo(() => new OrthographicCamera(-1, 1, 1, -1, 0, 1), []);
+  useEffect(() => () => sim.dispose(), [sim]);
+  useEffect(() => () => composite.dispose(), [composite]);
 
   // 事件回调（useEffect[] 一次绑定）里读最新 sphereDrift/glSim：用 ref 同步，避免把它们进依赖致反复重绑监听
   const driftRef = useRef(false);

@@ -45,6 +45,24 @@ async function findRedeemEvent(row: SelfMintOrderRow, receiptBlock?: bigint) {
   )) ?? null;
 }
 
+type AuthorizationOrder = Pick<SelfMintOrderRow, 'chain_id' | 'score_contract' | 'order_id' | 'voucher_deadline'>;
+
+export async function hasExpiredUnusedAuthorization(row: AuthorizationOrder): Promise<boolean> {
+  if (row.voucher_deadline == null) return false;
+  const client = getChainPublicClient(row.chain_id);
+  const block = await client.getBlock({ blockTag: 'finalized' });
+  // 截止时间当秒仍可兑现。凭证过期与订单未兑现必须由同一个最终确认区块证明。
+  if (block.number === null || block.timestamp <= BigInt(row.voucher_deadline)) return false;
+  const mapped = await client.readContract({
+    address: getAddress(row.score_contract),
+    abi: ETHEREUM_SCORE_ABI,
+    functionName: 'tokenIdByOrderId',
+    args: [row.order_id],
+    blockNumber: block.number,
+  });
+  return mapped === 0n;
+}
+
 export async function inspectSelfMintOrder(row: SelfMintOrderRow) {
   const client = getChainPublicClient(row.chain_id);
   const mapped = await client.readContract({
@@ -61,27 +79,26 @@ export async function inspectSelfMintOrder(row: SelfMintOrderRow) {
   const hintedReceipt = await knownReceipt(row, hintedHash);
   if (mapped === 0n) {
     if (hintedReceipt?.status === 'reverted') {
-      return { state: 'reverted' as const, txHash: hintedReceipt.transactionHash };
+      if (await hasExpiredUnusedAuthorization(row)) {
+        return { state: 'reverted' as const, txHash: hintedReceipt.transactionHash };
+      }
+      return { state: 'pending' as const };
     }
     if (attemptTimedOut(row)) return { state: 'uncertain' as const, reason: '发送窗口结束但链上没有 orderId 映射' };
     return { state: 'pending' as const };
   }
   if (!row.token_uri || !row.uri_hash) throw new Error('链上已完成但订单永久身份不完整');
 
-  const [owner, tokenUri, redeemed] = await Promise.all([
-    client.readContract({
-      address: getAddress(row.score_contract), abi: ETHEREUM_SCORE_ABI,
-      functionName: 'ownerOf', args: [mapped],
-    }),
+  const [tokenUri, hintedRedeem] = await Promise.all([
     client.readContract({
       address: getAddress(row.score_contract), abi: ETHEREUM_SCORE_ABI,
       functionName: 'tokenURI', args: [mapped],
     }),
     findRedeemEvent(row, hintedReceipt?.blockNumber),
   ]);
-  if (getAddress(owner) !== getAddress(row.recipient_address) || tokenUri !== row.token_uri) {
-    throw new Error('链上 owner 或 tokenURI 与冻结订单不一致');
-  }
+  if (tokenUri !== row.token_uri) throw new Error('链上 tokenURI 与冻结订单不一致');
+  // 事件保留铸造时的接收人，后来转手不影响订单。上报哈希只是定位事件的提示。
+  const redeemed = hintedRedeem ?? (hintedReceipt ? await findRedeemEvent(row) : null);
   if (!redeemed) throw new Error('orderId 映射存在，但 ScoreRedeemed 事件不匹配');
 
   const receipt = hintedReceipt?.transactionHash === redeemed.transactionHash

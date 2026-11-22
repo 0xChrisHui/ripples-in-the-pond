@@ -22,9 +22,11 @@ export default function SvgAnimationLayer({ paletteKey = 'grey' }: Props) {
   useEffect(() => {
     if (!svgRef.current) return;
     let cleanup: (() => void) | undefined;
+    let cancelled = false;
 
     (async () => {
       const { trigger, getRegisteredKeys } = await import('./engine');
+      if (cancelled) return;
       setRegistered([...getRegisteredKeys()]);
 
       const onKey = (e: KeyboardEvent) => {
@@ -37,7 +39,7 @@ export default function SvgAnimationLayer({ paletteKey = 'grey' }: Props) {
       cleanup = () => window.removeEventListener('keydown', onKey);
     })();
 
-    return () => cleanup?.();
+    return () => { cancelled = true; cleanup?.(); };
   }, [activePalette]);
 
   return (

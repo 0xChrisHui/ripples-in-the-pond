@@ -42,9 +42,9 @@ export function useEthereumScoreMint() {
     if (planRef.current?.key === key) return planRef.current.promise;
     const promise = buildMintTransactionPlan({ orderId, walletAddress, authorizedFetch });
     planRef.current = { key, promise };
-    void promise.catch(() => {
+    void promise.finally(() => {
       if (planRef.current?.promise === promise) planRef.current = null;
-    });
+    }).catch(() => undefined);
     return promise;
   }, [authorizedFetch]);
 

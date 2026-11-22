@@ -70,11 +70,12 @@
   themeSelect.addEventListener('change', () => setTheme(themeSelect.value));
   stateSelect.addEventListener('change', () => player.preview(stateSelect.value));
   document.querySelector('#copy').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
     try {
       await navigator.clipboard.writeText(spec.recipe);
-      event.currentTarget.textContent = '已复制完整 36 位';
+      button.textContent = '已复制完整 36 位';
     } catch {
-      event.currentTarget.textContent = spec.recipe;
+      button.textContent = spec.recipe;
     }
   });
 

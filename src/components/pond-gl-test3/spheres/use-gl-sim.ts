@@ -5,7 +5,7 @@ import { usePlayer } from '@/src/components/player/PlayerProvider';
 import { scheduleAudioPrewarm } from '@/src/features/home-pond/audio-prewarm';
 import { cacheHomeTracksResponse, readHomeTracksSnapshot } from '@/src/features/home-pond/tracks-cache';
 import {
-  GROUPS, getGroupTracks, getGroupTargetCount, padTracksToTarget, REGULAR_TRACK_COUNT, type GroupId, type SimLink,
+  GROUPS, getGroupTracks, getGroupTargetCount, limitTracksToTarget, REGULAR_TRACK_COUNT, type GroupId, type SimLink,
 } from '@/src/components/archipelago/sphere-config';
 import type { HomeTracksSnapshot } from '@/src/types/home-pond';
 import type { FeaturedEcho } from '@/src/types/featured-echo';
@@ -130,7 +130,7 @@ export function useGlSim(
     const w = window.innerWidth, h = window.innerHeight;
     sizeRef.current = { w, h };
     const target = Math.min(REGULAR_TRACK_COUNT, getGroupTargetCount(groupId));
-    const show = padTracksToTarget(getGroupTracks(groupId, tracks), target);
+    const show = limitTracksToTarget(getGroupTracks(groupId, tracks), target);
     // 切组重建球群时同时重置两个独立坐标：水面固定中线，球层级回到中性位置。
     resetWaterLine();
     resetDepthShift();
@@ -184,7 +184,7 @@ export function useGlSim(
   useEffect(() => {
     if (!initialized || nodes.length === 0 || tracks.length === 0) return;
     const target = Math.min(REGULAR_TRACK_COUNT, getGroupTargetCount(groupId));
-    const padded = padTracksToTarget(getGroupTracks(groupId, tracks), target);
+    const padded = limitTracksToTarget(getGroupTracks(groupId, tracks), target);
     return scheduleAudioPrewarm(padded);
   }, [initialized, tracks, groupId, nodes.length]);
   return {

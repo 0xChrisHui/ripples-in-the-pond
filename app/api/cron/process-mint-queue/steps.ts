@@ -46,7 +46,7 @@ export async function tryConfirmMinting() {
     // P3-6：mint_attempted_at 为空 = 崩溃在发 tx 之前（stamp 在 writeContract 前一步），
     //   链上必定没发 → 安全 reset 重试，不冤判 manual_review。
     if (!job.mint_attempted_at) {
-      await resetToPending(job.id, job.retry_count);
+      await resetToPending(job.id, job.retry_count, null);
       return { result: 'reset_before_send', jobId: job.id };
     }
     // 有 attempted 戳但无 tx_hash = 可能已广播 → 超时保守判 manual_review（链上状态未知）
@@ -81,7 +81,7 @@ export async function tryConfirmMinting() {
       return { result: 'confirmed', jobId: job.id, txHash: job.tx_hash };
     }
     // 链上 revert → 安全回退重试（tx 已结束，重新跑不会双重 mint）
-    await resetToPending(job.id, job.retry_count);
+    await resetToPending(job.id, job.retry_count, job.tx_hash);
     return { result: 'chain_failed', jobId: job.id };
   } catch {
     // receipt 还没出来。P1-4：以 mint_attempted_at 为锚，超 15min 判僵尸 tx → manual_review；

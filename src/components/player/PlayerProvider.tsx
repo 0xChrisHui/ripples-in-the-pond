@@ -12,6 +12,7 @@ export interface PlayerLifecycle {
   onPlayEnd?: () => void;
 }
 
+type RecordingPreview = { id: string; prepare?: () => Promise<boolean> };
 interface PlayerState {
   playing: boolean;
   playbackError: string | null;
@@ -19,14 +20,14 @@ interface PlayerState {
   duration: number;
   /** 播放开始时的 audio.currentTime（一般为 0；中途 resume 不为 0） */
   startedAt: number;
-  toggle: (track: Track) => Promise<void>;
+  previewId: string | null;
+  toggle: (track: Track, preview?: RecordingPreview) => Promise<void>;
+  stopPreview: (id: string) => void;
   stop: () => void;
   prepare: (track: Track) => void;
   seek: (positionSeconds: number) => void;
   subscribe: (lifecycle: PlayerLifecycle) => () => void;
-  /** 当前 audio.currentTime（秒） */
   getCurrentTime: () => number;
-  /** Lane D 音频能量分析用：拿到底层 HTMLAudioElement（lazy，未播放时可能为 null） */
   getAudioElement: () => HTMLAudioElement | null;
 }
 
@@ -36,6 +37,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const loadingRef = useRef<string | null>(null);
   const requestRef = useRef(0);
+  const previewRequest = useRef<RecordingPreview | null>(null);
+  const activePreview = useRef<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const lifecycleStartedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
@@ -53,7 +57,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const notifyStart = useCallback((track: Track) => {
     listenersRef.current.forEach((l) => l.onPlayStart?.(track));
   }, []);
-
   const notifyEnd = useCallback(() => {
     listenersRef.current.forEach((l) => l.onPlayEnd?.());
   }, []);
@@ -71,6 +74,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (audioRef.current === audio) {
           setPlaying(false);
           setCurrentTrack(null);
+          activePreview.current = null;
+          setPreviewId(null);
           setDuration(0);
           setStartedAt(0);
           if (lifecycleStartedRef.current) {
@@ -87,12 +92,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (loadingRef.current || lifecycleStartedRef.current) return;
     prepareTrackAudio(getAudio(), getTrackAudioSources(track));
   }, [getAudio]);
-  const play = useCallback(async (track: Track) => {
-    if (loadingRef.current === track.id) return;
+  const play = useCallback(async (track: Track, id: string | null) => {
+    const loadingKey = JSON.stringify([track.id, id]);
+    if (loadingRef.current === loadingKey) return;
     requestPlaybackFocus(audioRef);
     const request = ++requestRef.current;
     setPlaybackError(null);
-    loadingRef.current = track.id;
+    loadingRef.current = loadingKey;
+    activePreview.current = id;
+    setPreviewId(null);
     notifyBeforePlay(track);
     const audio = getAudio();
     audio.pause();
@@ -125,6 +133,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       );
       if (!source || requestRef.current !== request) return;
       lifecycleStartedRef.current = true;
+      setPreviewId(id);
       setStartedAt(audio.currentTime || 0);
       setDuration(audio.duration || 0);
       notifyStart(track);
@@ -139,12 +148,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (loadingRef.current !== track.id) return;
-    if (loadingRef.current === track.id) loadingRef.current = null;
+    if (loadingRef.current === loadingKey) loadingRef.current = null;
   }, [getAudio, notifyBeforePlay, notifyEnd, notifyStart]);
 
   const stop = useCallback(() => {
     requestRef.current += 1;
+    previewRequest.current = null;
+    activePreview.current = null;
+    setPreviewId(null);
     loadingRef.current = null;
     setPlaybackError(null);
     const audio = audioRef.current;
@@ -164,13 +175,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => subscribePlaybackFocus(audioRef, stop), [stop]);
 
-  const toggle = useCallback(async (track: Track) => {
-    if (playing && currentTrack?.id === track.id) {
+  const toggle = useCallback(async (track: Track, preview?: RecordingPreview) => {
+    const id = preview?.id ?? null;
+    previewRequest.current = preview ?? null;
+    if (playing && currentTrack?.id === track.id && activePreview.current === id) {
       stop();
-    } else {
-      await play(track);
+      return;
     }
+    if (preview?.prepare && (!await preview.prepare() || previewRequest.current !== preview)) return;
+    await play(track, id);
   }, [playing, currentTrack, play, stop]);
+  const stopPreview = useCallback((id: string) => {
+    if (previewRequest.current?.id === id) previewRequest.current = null;
+    if (activePreview.current !== id) return;
+    const otherPreview = previewRequest.current;
+    stop();
+    previewRequest.current = otherPreview;
+  }, [stop]);
   const getCurrentTime = useCallback(() => {
     return audioRef.current?.currentTime ?? 0;
   }, []);
@@ -184,8 +205,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const getAudioElement = useCallback(() => audioRef.current, []);
   return (
     <PlayerContext value={{
-      playing, playbackError, currentTrack, duration, startedAt,
-      toggle, stop, prepare, seek, subscribe, getCurrentTime, getAudioElement,
+      playing, playbackError, currentTrack, duration, startedAt, previewId,
+      toggle, stop, stopPreview, prepare, seek, subscribe, getCurrentTime, getAudioElement,
     }}>
       {children}
     </PlayerContext>

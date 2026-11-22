@@ -1,0 +1,79 @@
+历史迁移数=62
+已核对隔离实例 127.0.0.1:55426/pond_p26_isolated PostgreSQL 17.12，数据目录 D:/Temp/Hui/pond-p26-pg-ca6dd368/data
+应用通过 phase-0-2\001_initial_minimal.sql
+应用通过 phase-0-2\002_claim_pending_job.sql
+应用通过 phase-0-2\003_tracks_and_mint_events.sql
+应用通过 phase-0-2\004_mint_uniqueness_and_colors.sql
+应用通过 phase-0-2\005_pending_scores.sql
+应用通过 phase-0-2\006_pending_scores_unique.sql
+应用通过 phase-3\007_tracks_add_arweave_url.sql
+应用通过 phase-3\008_score_covers.sql
+应用通过 phase-3\009_score_nft_queue.sql
+应用通过 phase-3\010_mint_score_rpc.sql
+应用通过 phase-3\011_extend_mint_events.sql
+应用通过 phase-3\012_mint_events_nullable_queue_id.sql
+应用通过 phase-3\013_system_kv.sql
+应用通过 phase-3\014_chain_events.sql
+应用通过 phase-3\hotfix\015h_claim_score_queue_rpc.sql
+应用通过 phase-3\hotfix\016h_mint_events_unique_queue.sql
+应用通过 phase-4\015_jwt_blacklist.sql
+应用通过 phase-4\016_auth_identities.sql
+应用通过 phase-4\017_users_privy_nullable.sql
+应用通过 phase-4\018_airdrop_rounds.sql
+应用通过 phase-4\019_airdrop_recipients.sql
+应用通过 phase-4\020_airdrop_recipients_updated_at.sql
+应用通过 phase-6\track-a\021_mint_queue_failure_kind.sql
+应用通过 phase-6\track-a\022_score_nft_queue_lease.sql
+应用通过 phase-6\track-a\023_score_nft_queue_uri_tx_hash.sql
+应用通过 phase-6\track-a\024_claim_score_queue_durable_lease.sql
+应用通过 phase-6\track-a\025_drop_legacy_claim_rpc.sql
+应用通过 phase-6\track-a\026_save_score_atomic.sql
+应用通过 phase-6\track-b\027_tracks_add_published.sql
+应用通过 phase-6\track-b\028_b6_seed_data.sql
+应用通过 phase-6\track-b\029_mint_score_enqueue_keep_draft.sql
+应用通过 phase-6\track-a\030_score_nft_queue_failure_kind.sql
+应用通过 phase-6\track-a\031_pending_scores_event_count.sql
+应用通过 phase-7\track-a\030b_b61_tracks_seed_15.sql
+应用通过 phase-7\track-a\032_score_queue_state_machine.sql
+应用通过 phase-7\track-a\033_tracks_insert_week6_15.sql
+应用通过 phase-10\040_enable_rls_all_tables.sql
+应用通过 phase-10\041_queues_attempted_at.sql
+应用通过 phase-10\042_airdrop_retry_failure_kind.sql
+应用通过 phase-10\043_mint_queue_status_check.sql
+应用通过 phase-10\044_sounds_table.sql
+应用通过 phase-10\045_index_hygiene.sql
+应用通过 phase-10\046_mint_score_enqueue_advisory_lock.sql
+应用通过 phase-10\047_tracks_insert_week16_35.sql
+应用通过 phase-12\048_save_score_atomic_null_check.sql
+应用通过 phase-14\049_wallet_recipe_queue.sql
+应用通过 phase-14\050_chain_event_source_cursor.sql
+应用通过 phase-15\051_pending_scores_client_draft_id.sql
+应用通过 phase-15\052_permanent_core_queue_and_snapshots.sql
+应用通过 phase-16\053_score_self_mint_schema.sql
+应用通过 phase-16\054_op_score_claim.sql
+应用通过 phase-16\055_self_mint_rpcs.sql
+应用通过 phase-16\056_self_mint_pipeline.sql
+应用通过 phase-16\057_self_mint_hash_recovery.sql
+应用通过 phase-16\058_score_token_counters.sql
+应用通过 phase-17\059_material_orders.sql
+应用通过 phase-17\060_material_prepare.sql
+应用通过 phase-17\061_material_transitions.sql
+应用通过 phase-17\062_material_op_snapshot.sql
+应用通过 phase-22\063_score_pack_orders.sql
+应用通过 phase-22\064_score_pack_quota_lock.sql
+应用通过 phase-23\064_atomic_score_issuance.sql
+应用通过 phase-26\065_self_mint_authorization_deadline.sql
+应用通过 phase-26\066_score_snapshot_revisions.sql
+应用通过 phase-26\067_self_mint_user_quota.sql
+应用通过 phase-26\068_cancel_unstarted_echo_upload.sql
+应用通过 phase-26\069_publish_airdrop_round.sql
+通过 065 / R01：先发请求在行锁等待后被拒，截止时间和摘要均保留后发请求的值。
+通过 067 / R16：4 笔基线订单，4 份不同草稿并发；1 笔成功、3 笔限流；重试返回原订单，无多余占用或编号分配。
+通过 066 / R15：首版、第二版、同版重放、旧版拒绝、直接回退拒绝、内容身份校验。
+通过 068 / R34：未开始撤销同步、重新领取、错误/过期租约拒绝、已开始/上传完成拒绝、迁移前占用保护。
+{"id": "e1f4ff18-1079-4d06-9cce-043ad2d01882", "wallets": ["0x0000000000000000000000000000000000000001", "0x0000000000000000000000000000000000000003"]}
+通过 069 / R11：完整名单与 ready 轮次提交；注入状态写入失败后，轮次与名单一并回滚；空名单拒绝。
+通过 068 并发：开始先获锁时撤销失败，撤销先获锁时开始失败；两次都观测到后续会话锁等待。
+SQL_EXIT=0
+独立连接读回：空投轮次 260691|ready|2；活动快照修订 2；该用户订单共 5 笔。
+隔离实例已通过 pg_ctl stop 停止。

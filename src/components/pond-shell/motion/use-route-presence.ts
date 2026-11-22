@@ -18,7 +18,9 @@ export function useRoutePresence(transaction: PondRouteTransaction | undefined, 
     const from = Object.fromEntries(POND_ROUTES.map(route => [route, getScenePresence(route)]));
     const started = performance.now();
     let frame = 0;
+    let stopped = false;
     const tick = (now: number) => {
+      if (stopped) return;
       POND_ROUTES.forEach(route => setScenePresence(route,
         interpolatePresence(from[route], route === owner ? 1 : 0, now - started, duration)));
       document.querySelectorAll<HTMLElement>('[data-pond-surface]').forEach(node => {
@@ -34,7 +36,6 @@ export function useRoutePresence(transaction: PondRouteTransaction | undefined, 
       if (now - started < duration) frame = requestAnimationFrame(tick);
     };
     tick(started);
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => { stopped = true; cancelAnimationFrame(frame); };
   }, [duration, incomingReady, owner, pathname]);
 }

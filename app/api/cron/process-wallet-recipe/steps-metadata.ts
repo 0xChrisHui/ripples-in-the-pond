@@ -76,6 +76,10 @@ export async function stepUploadMetadata(
   if (row.metadata_sha256 && row.metadata_sha256 !== built.sha256) {
     throw new PipelineStepError('metadata bytes hash 在重试中发生漂移', 'manual_review');
   }
+  const deferred: PipelineStepResult = {
+    status: 'uploading_metadata', detail: 'response_deadline', failureKind: 'transient',
+  };
+  if (deadlineAt - Date.now() <= 4_000) return deferred;
   const { data, error } = await supabaseAdmin.rpc('claim_wallet_recipe_metadata_upload', {
     p_queue_id: row.id,
     p_owner: leaseOwner,
@@ -109,15 +113,29 @@ export async function stepUploadMetadata(
     return { status: 'uploading_metadata', detail: 'upload_in_progress', failureKind: 'transient' };
   }
 
-  const uploadBudgetMs = deadlineAt - Date.now() - 4_000;
-  if (uploadBudgetMs <= 0) {
-    return { status: 'uploading_metadata', detail: 'response_deadline', failureKind: 'transient' };
+  const uploadIdentity = {
+    p_ledger_id: claim.ledger_id, p_queue_id: row.id, p_owner: leaseOwner, p_content_sha256: built.sha256,
+  };
+  if (deadlineAt - Date.now() <= 4_000) {
+    const { data: cancelled, error: cancelError } =
+      await supabaseAdmin.rpc('cancel_unstarted_wallet_recipe_upload', uploadIdentity);
+    if (cancelError) throw cancelError;
+    if (!cancelled) throw new PipelineStepError('取消未上传的 metadata 占用时 lease 已丢失', 'manual_review');
+    return deferred;
   }
+
+  const { data: started, error: startError } =
+    await supabaseAdmin.rpc('start_wallet_recipe_metadata_upload', uploadIdentity);
+  if (startError) throw startError;
+  if (!started) throw new PipelineStepError('metadata 上传开始前已失去占用', 'manual_review');
 
   let uploaded: Awaited<ReturnType<typeof uploadBuffer>>;
   try {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      // 写入开始标记后重新计算预算，避免开启已超预算的外部请求。
+      const uploadBudgetMs = deadlineAt - Date.now() - 4_000;
+      if (uploadBudgetMs <= 0) throw new Error('上传开始标记写入后响应预算耗尽');
       uploaded = await Promise.race([
         uploadBuffer(built.bytes, 'application/json'),
         new Promise<never>((_, reject) => {

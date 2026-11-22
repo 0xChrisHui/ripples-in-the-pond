@@ -61,8 +61,7 @@ export default function ShareActions({
     const url = getUrl();
     if (!url) { setFeedback('unavailable'); return; }
     const target = scoreShareIntent(kind, scoreShareCopy(kind, trackTitle, author, shareTemplates), url);
-    const popup = window.open(target, '_blank', 'noopener,noreferrer');
-    if (!popup) window.location.href = target;
+    window.open(target, '_blank', 'noopener,noreferrer');
   };
 
   const copy = async () => {

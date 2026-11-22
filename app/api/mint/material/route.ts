@@ -102,12 +102,14 @@ export async function POST(req: NextRequest) {
             .update({
               status: 'pending',
               tx_hash: null,
+              mint_attempted_at: null,
               retry_count: 0,
               failure_kind: null,
               updated_at: new Date().toISOString(),
             })
             .eq('id', existing.id)
             .eq('status', 'failed')
+            .eq('failure_kind', 'safe_retry')
             .select('id')
             .maybeSingle();
           if (reset) {

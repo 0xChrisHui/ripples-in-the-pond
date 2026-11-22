@@ -16,7 +16,7 @@ import {
   halton,
   hashStr,
   NUM_LAYERS,
-  padTracksToTarget,
+  limitTracksToTarget,
   type GroupId,
   type SimNode,
   type SimLink,
@@ -50,7 +50,7 @@ export default function SphereCanvas({
   const playingId = playing && currentTrack ? currentTrack.id : null;
 
   const tracksToShow = useMemo<Track[]>(
-    () => padTracksToTarget(getGroupTracks(currentGroupId, tracks), getGroupTargetCount(currentGroupId)),
+    () => limitTracksToTarget(getGroupTracks(currentGroupId, tracks), getGroupTargetCount(currentGroupId)),
     [tracks, currentGroupId],
   );
 
@@ -115,7 +115,7 @@ export default function SphereCanvas({
   const { zoomKRef, vanishRef } = useSphereZoom(svgRef, zoomGRef, eclipseZoomGRef, simRef, nodeRefMap, simNodesRef, effects);
 
   useSphereSim({
-    svgRef, simNodes, simLinks, assignment, clusterCount, zMap,
+    svgRef, zoomGRef, simNodes, simLinks, assignment, clusterCount, zMap,
     nodeRefMap, lineRefs, eclipseGRef, ghostRefMap,
     wavesRef, mouseRef, mouseInsideRef, zoomKRef, vanishRef, playingIdRef,
     effects, simRef,

@@ -8,6 +8,7 @@ import { fetchWithAuth } from '../../../lib/fetch-with-auth';
 import { useServerText } from '../../../i18n/use-server-text';
 import type { OriginalTrack } from '../../../lib/music-catalog/types';
 import { getOriginalMintDeployment } from '../../../lib/music-catalog/asset-registry';
+import { startVisiblePolling } from '../../../lib/performance/visible-poll';
 import EthereumMaterialMint from './EthereumMaterialMint';
 import { MaterialNoticeBox } from './MaterialNoticeView';
 import PondRouteLink from '../../pond-shell/PondRouteLink';
@@ -83,22 +84,38 @@ export function OpMaterialMint({ track, auth }: { track: OriginalTrack; auth: Re
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ trackId: track.trackId }) });
       const result = await response.json() as MintStatus;
       if (response.ok && !result.error) announceMintRecorded();
-      if (active.current) {
-        setLocal(result);
-        if (auth.userId) opCache.set(auth.userId, track.trackId, result);
+      if (active.current && identity) {
+        if ((response.ok && !result.error) || result.alreadyMinted) {
+          setLocal(null);
+          opCache.set(identity.userId, track.trackId, result);
+        } else setLocal(result);
       }
     } catch {
       if (active.current) setLocal({ errorKey: 'resultUnknown', needsReview: true });
     } finally { if (active.current) setBusy(false); }
   }
-  const status = local ?? cached ?? null; // null = 未知（尚未批量加载完成）
+  const status = cached ?? null; // null = 未知（尚未批量加载完成）
   const unknown = status === null;
   // 服务端地址（冻结快照）优先；未返回前先用缓存/当前钱包地址，避免等待请求。
   const recipient = status?.recipientAddress ?? auth.evmAddress;
-  const pending = status?.needsReview || ['pending', 'minting_onchain'].includes(status?.status ?? '');
+  const pending = status?.needsReview || ['pending', 'minting_onchain'].includes(status?.status ?? '')
+    || (local?.needsReview && !status?.status);
   const done = status?.status === 'success' || Boolean(status?.alreadyMinted);
-  const errorText = status?.errorKey ? t(`op.errors.${status.errorKey}`)
-    : status?.error ? serverText(status.error, t('op.errors.server')) : mintReadFailed(identity) ? t('op.errors.statusUnavailable') : null;
+  const pollingIdentity = useRef(identity);
+  useEffect(() => { pollingIdentity.current = identity; });
+  useEffect(() => {
+    if (!opAvailable || !pending || done || !identityKey) return;
+    let count = 0;
+    const stop = startVisiblePolling(() => {
+      if (++count >= 6) stop();
+      const current = pollingIdentity.current;
+      if (current) return loadMintStatus(current, true);
+    }, document);
+    return stop;
+  }, [opAvailable, pending, done, identityKey]);
+  const issue = done ? null : local ?? status;
+  const errorText = issue?.errorKey ? t(`op.errors.${issue.errorKey}`)
+    : issue?.error ? serverText(issue.error, t('op.errors.server')) : mintReadFailed(identity) ? t('op.errors.statusUnavailable') : null;
   const stateName = !opAvailable ? 'unavailable' : unknown ? 'checking' : done ? 'done' : pending ? 'pending' : 'idle';
   return <section className="material-chain-row" aria-label={t('op.label')} data-chain="OP" data-state={stateName}>
     <div className="material-chain-info"><h3>Optimism</h3>
@@ -110,13 +127,13 @@ export function OpMaterialMint({ track, auth }: { track: OriginalTrack; auth: Re
         {!opAvailable ? <button type="button" className="material-collect" disabled>{t('op.unavailable')}</button>
           : done && pageUrl ? <PondRouteLink href={`${pageUrl}#track-collect`} className="material-collect">{t('op.viewCollection')}</PondRouteLink>
           : <button type="button" className="material-collect" disabled={busy || unknown || Boolean(pending) || done
-            || status?.code?.startsWith('OP_SBT_') || status?.code === 'OP_SNAPSHOT_PENDING'}
+            || issue?.code?.startsWith('OP_SBT_') || issue?.code === 'OP_SNAPSHOT_PENDING'}
             onClick={() => { void collect(); }}>{busy ? t('op.submitting') : done ? t('op.alreadyCollected')
               : pending ? t('op.pending') : t('op.mint')}</button>}
     </div>
     <div className="material-mint-status material-chain-status" aria-live="polite">
       {errorText && <MaterialNoticeBox notice={{ tone: 'warn', title: errorText,
-        hint: status?.needsReview ? t('op.reviewHint') : undefined }} />}
+        hint: issue?.needsReview ? t('op.reviewHint') : undefined }} />}
       {status?.status === 'success' && <p>{t('op.successNote')}</p>}
       {pending && <p>{t('op.pendingNote')}</p>}
       {status?.txHash && <p className="material-uri">{t('tx', { hash: status.txHash })}</p>}

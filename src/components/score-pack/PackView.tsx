@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { buildScoreRoute, explorerAddressUrlFor, explorerTxUrlFor } from '@/src/lib/chain/multichain/registry';
 import { useScorePack, type PackTarget } from '@/src/hooks/score-pack/useScorePack';
-import ScorePackPanel from './ScorePackPanel';
+import { ScorePackControls } from './ScorePackPanel';
 import './score-pack.css';
 
 function Addr({ chainId, address }: { chainId: number; address: string }) {
@@ -14,7 +14,8 @@ function Addr({ chainId, address }: { chainId: number; address: string }) {
 /** 钥匙（Score）→ 保险箱（TBA）→ 素材：数据取链上读数，展示范围限定为本包素材及其余额。 */
 export default function PackView({ target }: { target: PackTarget }) {
   const t = useTranslations('scorePack');
-  const { status } = useScorePack(target);
+  const controls = useScorePack(target);
+  const { status } = controls;
   const { chainId } = target;
   const pack = status?.pack;
 
@@ -102,7 +103,7 @@ export default function PackView({ target }: { target: PackTarget }) {
             </section>
           </div>
         )}
-      <ScorePackPanel target={target} />
+      <ScorePackControls target={target} pack={controls} />
     </main>
   );
 }

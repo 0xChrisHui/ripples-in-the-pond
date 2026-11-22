@@ -30,6 +30,7 @@ export type PackOrderRow = {
   lease_expires_at: string | null;
   opened_at: string | null;
   created_at: string;
+  updated_at: string;
 };
 
 export class PackOrderError extends Error {

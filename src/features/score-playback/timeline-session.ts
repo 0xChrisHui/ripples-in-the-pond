@@ -22,6 +22,7 @@ export class ScoreTimelineSession {
   private startedAt = 0;
   private startOffsetMs = 0;
   private lastSnapshotAt = 0;
+  private streamEnd: { positionMs: number; contextTime: number } | null = null;
   private readonly buffers: Record<string, AudioBuffer>;
   private readonly scheduledEvents = new Set<number>();
   constructor(private readonly options: Options) {
@@ -42,6 +43,7 @@ export class ScoreTimelineSession {
     this.startedAt = when;
     this.startOffsetMs = offsetMs;
     this.lastSnapshotAt = 0;
+    this.streamEnd = null;
     this.raf = requestAnimationFrame(this.tick);
   }
 
@@ -71,7 +73,21 @@ export class ScoreTimelineSession {
   }
 
   position(): number {
-    if (this.options.baseStream) return this.options.baseStream.positionMs();
+    const { baseStream, context, durationMs } = this.options;
+    if (baseStream) {
+      const positionMs = baseStream.positionMs();
+      const streamDuration = baseStream.durationMs();
+      if (!this.streamEnd && (streamDuration <= 0 || positionMs < streamDuration)) {
+        return Math.min(durationMs, Math.max(this.startOffsetMs, positionMs));
+      }
+      // 底曲结束后继续用 Web Audio 时钟播放尾音，暂停后也可从尾音中间恢复。
+      this.streamEnd ??= {
+        positionMs: Math.max(this.startOffsetMs, positionMs),
+        contextTime: this.startOffsetMs >= streamDuration ? this.startedAt : context.currentTime,
+      };
+      const tailMs = Math.max(0, (context.currentTime - this.streamEnd.contextTime) * 1000);
+      return Math.min(durationMs, this.streamEnd.positionMs + tailMs);
+    }
     return Math.min(this.options.durationMs, Math.max(
       this.startOffsetMs,
       this.startOffsetMs + (this.options.context.currentTime - this.startedAt) * 1000,

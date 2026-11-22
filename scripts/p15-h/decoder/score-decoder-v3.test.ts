@@ -42,6 +42,9 @@ const context = vm.createContext({
 });
 vm.runInContext(script, context, { filename: 'score-decoder/index.html' });
 const evaluate = <T>(source: string): T => vm.runInContext(source, context) as T;
+assert.equal(evaluate<number>(
+  "playbackDurationMs({ duration: 10 }, [{ key: 'a', time: 9900, duration: 50 }], new Map([['a', { duration: 2 }]]))",
+), 11_900, '永久回放等完整音效尾音结束');
 
 const tx = (index: number) => `${index}`.padStart(43, String(index % 10));
 const scorePackage: ScorePackageV3 = {

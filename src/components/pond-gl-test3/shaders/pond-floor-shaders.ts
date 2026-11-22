@@ -148,7 +148,7 @@ export const pondFloorGlsl = /* glsl */ `
   }
   float f4_starPoint(vec2 gridPos, float threshold) {
     float rnd = f4_hash(gridPos);
-    if (rnd > threshold) return 0.0;
+    if (rnd <= threshold) return 0.0;
     return (rnd - threshold) / (1.0 - threshold);
   }
   float f4_starNeighborMax(vec2 p, float threshold) {
@@ -172,7 +172,7 @@ export const pondFloorGlsl = /* glsl */ `
     for (int i = 0; i < 4; i++) {
       vec2 dir = vec2(cos(float(i) * 1.5707963), sin(float(i) * 1.5707963)) * 0.08;
       starGlow += (f4_starNeighborMax(pdense + dir, 0.92) * 0.15 + f4_starNeighborMax(psparse + dir, 0.96) * 0.25)
-                  * (1.0 - length(dir) / 0.08);
+                  * (1.0 - length(dir) / 0.16);
     }
     starGlow *= 0.25;
     float starsTotal = starsDense * 0.5 + starsSparse * 1.0 + starGlow * 0.6;

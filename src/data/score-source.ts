@@ -8,6 +8,7 @@ import { getScoreOwner } from './score-fallback';
 import { createScoreProvenance } from './score/metadata';
 import type { ScoreProvenance } from './score/metadata';
 import { getActiveScoreSnapshot } from './score/snapshot-source';
+import { getChainDefinition } from '@/src/lib/chain/multichain/registry';
 import { LEGACY_SCORE_CONTRACT, LEGACY_SCORE_EXPLORER } from './score/legacy-identity';
 import type { ScoreMintStatus, ScorePlaybackManifest } from '@/src/types/jam';
 import type { ScorePlaybackBootstrap, ScoreSnapshotReceipt } from '@/src/features/score-playback/types';
@@ -82,17 +83,21 @@ export const getScoreById = cache(async (id: string): Promise<ScorePageData | nu
   return getScoreByQueueId(id);
 });
 
-async function getScoreByTokenId(tokenId: number): Promise<ScorePageData | null> {
+export async function getScoreByTokenId(
+  tokenId: number, asset?: { chainId: 10 | 11155420; contract: string },
+): Promise<ScorePageData | null> {
+  const contract = asset?.contract ?? LEGACY_SCORE_CONTRACT;
+  const explorerBaseUrl = asset ? getChainDefinition(asset.chainId).explorerBaseUrl : LEGACY_SCORE_EXPLORER;
   let snapshot: Awaited<ReturnType<typeof getActiveScoreSnapshot>>;
   try {
-    snapshot = await getActiveScoreSnapshot(tokenId);
+    snapshot = await getActiveScoreSnapshot(tokenId, asset);
   } catch (error) {
     console.error('[score-source] verified snapshot invalid:', tokenId, error);
-    return snapshotFailure(tokenId, null);
+    return snapshotFailure(tokenId, null, contract, explorerBaseUrl);
   }
   if (!snapshot) {
-    console.error('[score-source] mainnet verified snapshot missing:', tokenId);
-    return snapshotFailure(tokenId, null);
+    console.error('[score-source] verified snapshot missing:', asset?.chainId ?? 10, tokenId);
+    return snapshotFailure(tokenId, null, contract, explorerBaseUrl);
   }
   const eventCount = snapshot.playbackBootstrap.events.length;
   return {
@@ -103,20 +108,18 @@ async function getScoreByTokenId(tokenId: number): Promise<ScorePageData | null>
     confirmedAt: snapshot.receipt.verifiedAt, mintedAt: snapshot.mintedAt ?? snapshot.receipt.verifiedAt,
     metadataRef: snapshot.metadataRef, manifest: snapshot.manifest,
     playbackBootstrap: snapshot.playbackBootstrap, snapshot: snapshot.receipt,
-    provenance: provenance({ contract: LEGACY_SCORE_CONTRACT, explorerBaseUrl: LEGACY_SCORE_EXPLORER,
-      tokenId, holder: null, metadataRef: snapshot.metadataRef,
+    provenance: provenance({ contract, explorerBaseUrl, tokenId, holder: null, metadataRef: snapshot.metadataRef,
       manifest: snapshot.manifest, tokenUriSource: 'contract' }),
   };
 }
 
-function snapshotFailure(tokenId: number, holder: string | null): ScoreFailedData {
+function snapshotFailure(tokenId: number, holder: string | null, contract: string, explorerBaseUrl: string): ScoreFailedData {
   return {
     state: 'failed', source: 'snapshot', id: String(tokenId), queueId: null, tokenId,
     queueStatus: null, trackTitle: `Ripples #${tokenId}`, creatorAddress: '', currentHolder: holder,
     coverUrl: '', eventCount: null, permanentEventCount: null, createdAt: null,
     confirmedAt: null, mintedAt: '', degraded: true, publicFailure: 'snapshot_unavailable',
-    failureKind: null, provenance: provenance({ contract: LEGACY_SCORE_CONTRACT,
-      explorerBaseUrl: LEGACY_SCORE_EXPLORER, tokenId, holder }),
+    failureKind: null, provenance: provenance({ contract, explorerBaseUrl, tokenId, holder }),
   };
 }
 

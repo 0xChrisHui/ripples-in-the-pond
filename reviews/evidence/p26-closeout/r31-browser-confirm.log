@@ -1,0 +1,6 @@
+﻿R31 页面 /test1?glSpheres=1
+R31 {"portrait":{"version":"pond-gl","width":500,"height":760,"maximum":0,"count":30},"wide":{"version":"pond-gl","width":900,"height":550,"maximum":0,"count":30}}
+R31 页面 /test3
+R31 {"portrait":{"version":"pond-gl-test3","width":500,"height":760,"maximum":0,"count":30},"wide":{"version":"pond-gl-test3","width":900,"height":550,"maximum":0,"count":30}}
+通过 r31
+exit=0

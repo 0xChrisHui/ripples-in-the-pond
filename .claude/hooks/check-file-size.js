@@ -15,6 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { projectPath, isApiPath } = require('./project-path');
 
 const MAX_LINES = 220;
 // API route handler 天然比组件长（业务编排），上限单独放宽
@@ -32,8 +33,8 @@ const EXEMPT_DIRS = [
 
 // 判断是否是 Next.js API route handler 文件
 function isRouteHandler(filePath) {
-  const norm = filePath.replace(/\\/g, '/');
-  return /\/src\/app\/api\/.*\/route\.ts$/.test(norm);
+  const relative = projectPath(filePath);
+  return isApiPath(relative) && relative.endsWith('/route.ts');
 }
 
 // 只检查这些扩展名

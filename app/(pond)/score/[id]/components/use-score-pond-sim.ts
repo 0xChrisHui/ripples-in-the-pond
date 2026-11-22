@@ -9,6 +9,7 @@ import { getEffectiveWaterLevel } from '@/src/components/pond-gl-test3/water/wat
 import type { GlSim } from '@/src/components/pond-gl-test3/spheres/use-gl-sim';
 import {
   buildGlNodes,
+  resizeGlSim,
   setupGlSimulation,
   type GlPhysNode,
 } from '@/src/components/pond-gl-test3/spheres/gl-sim-setup';
@@ -66,6 +67,7 @@ export function useScorePondSim(track: Track | null, playing: boolean, perspecti
   const [generation, setGeneration] = useState(0);
   const [atRest, setAtRest] = useState(true);
   const simRef = useRef<Simulation<GlPhysNode, SimLink<GlPhysNode>> | null>(null);
+  const anchorsRef = useRef<ReturnType<typeof setupGlSimulation>['anchors'] | null>(null);
   const wavesRef = useRef<BgWave[]>([]);
   const playingIdRef = useRef<string | null>(null);
   const hoverIdRef = useRef<string | null>(null);
@@ -80,6 +82,7 @@ export function useScorePondSim(track: Track | null, playing: boolean, perspecti
     if (!track) {
       simRef.current?.stop();
       simRef.current = null;
+      anchorsRef.current = null;
       queueMicrotask(() => setNodes([]));
       return;
     }
@@ -88,12 +91,13 @@ export function useScorePondSim(track: Track | null, playing: boolean, perspecti
     const built = buildGlNodes([track], 'A');
     resetDepthShift();
     sizeRef.current = { w, h };
-    const { sim } = setupGlSimulation(built.nodes, built.links, built.assignment, w, h);
+    const { sim, anchors } = setupGlSimulation(built.nodes, built.links, built.assignment, w, h);
     const node = built.nodes[0];
     if (node) {
       pinToRecord(node, w, h, perspective);
     }
     simRef.current = sim;
+    anchorsRef.current = anchors;
     wavesRef.current = [];
     queueMicrotask(() => setNodes(built.nodes));
     return () => { sim.stop(); };
@@ -105,11 +109,15 @@ export function useScorePondSim(track: Track | null, playing: boolean, perspecti
     const onResize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      sizeRef.current = { w, h };
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const node = nodes[0];
         if (!node) return;
+        const old = sizeRef.current;
+        sizeRef.current = { w, h };
+        if (simRef.current && anchorsRef.current && old.w > 0 && old.h > 0) {
+          resizeGlSim(simRef.current, nodes, anchorsRef.current, w / old.w, h / old.h, w, h);
+        }
         // 播放继续自由漂流，归位继续沿原动画追随新中心；只有静止态重新固定。
         if (!playing && atRest) pinToRecord(node, w, h, perspective);
         else recordCenter(w, h, node, perspective);
@@ -145,14 +153,14 @@ export function useScorePondSim(track: Track | null, playing: boolean, perspecti
       return;
     }
     const start = performance.now();
-    const fromX = node.x ?? window.innerWidth / 2;
-    const fromY = node.y ?? window.innerHeight / 2;
+    const fromX = (node.x ?? window.innerWidth / 2) / window.innerWidth;
+    const fromY = (node.y ?? window.innerHeight / 2) / window.innerHeight;
     let raf = 0;
     const returnHome = (now: number) => {
       const progress = Math.min(1, (now - start) / RETURN_DURATION_MS);
       const eased = easeInOutCubic(progress);
       const center = recordCenter(window.innerWidth, window.innerHeight, node, perspective);
-      placeOnReturnPath(node, fromX, fromY, center, eased);
+      placeOnReturnPath(node, fromX * window.innerWidth, fromY * window.innerHeight, center, eased);
       if (progress < 1) raf = requestAnimationFrame(returnHome);
       else {
         stopNode(node);

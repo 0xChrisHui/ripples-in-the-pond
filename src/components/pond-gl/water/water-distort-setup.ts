@@ -23,6 +23,7 @@ import type { GlPhysNode } from '../spheres/gl-sim-setup';
 export interface QuadScene {
   scene: Scene;
   mat: ShaderMaterial;
+  dispose(): void;
 }
 
 /** 全屏 quad（裁剪空间 2×2 平面）+ 给定 frag 的材质。uniforms 必须在此内部由对象字面量声明，
@@ -30,8 +31,9 @@ export interface QuadScene {
 export function makeQuadScene(frag: string, uniforms?: Record<string, IUniform>): QuadScene {
   const mat = new ShaderMaterial({ vertexShader: quadVert, fragmentShader: frag, uniforms });
   const scene = new Scene();
-  scene.add(new Mesh(new PlaneGeometry(2, 2), mat));
-  return { scene, mat };
+  const geometry = new PlaneGeometry(2, 2);
+  scene.add(new Mesh(geometry, mat));
+  return { scene, mat, dispose: () => { geometry.dispose(); mat.dispose(); } };
 }
 
 /** sim 高度场材质：滴水/阻尼/宽高比校正（K1）。每帧由 useFrame 写 uDrops 后调本工厂建一次。 */

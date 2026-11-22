@@ -187,7 +187,7 @@ export function getP9Revision(): number { return revision; }
 /** Score 路由销毁专用：清空未结束 voice，避免快速返回首页时残留演出。 */
 export function resetP9Runtime(): void {
   voices.length = 0;
-  sequence = 0;
+  // 消费者按声部种子记录已提交效果，跨场次保持序号递增。
   lastGlobalReattackAt = -Infinity;
   revision += 1;
 }

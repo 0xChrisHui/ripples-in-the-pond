@@ -1,0 +1,118 @@
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 160ms
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+✓ Compiled successfully in 37.0s
+  Running TypeScript ...
+  Finished TypeScript in 32.2s ...
+  Collecting page data using 19 workers ...
+[send-code] UPSTASH 未配置 → 短信端点将 fail-closed 拒绝
+  Generating static pages using 19 workers (0/69) ...
+  Generating static pages using 19 workers (17/69) 
+  Generating static pages using 19 workers (34/69) 
+  Generating static pages using 19 workers (51/69) 
+✓ Generating static pages using 19 workers (69/69) in 2.8s
+  Finalizing page optimization ...
+
+Route (app)                                                  Revalidate  Expire
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/airdrop/trigger
+├ ○ /api/artist/stats                                                5m      1y
+├ ƒ /api/auth/community
+├ ƒ /api/auth/community/send-code
+├ ƒ /api/auth/wallet-capability
+├ ƒ /api/cron/check-balance
+├ ƒ /api/cron/process-airdrop
+├ ƒ /api/cron/process-mint-queue
+├ ƒ /api/cron/process-score-pack
+├ ƒ /api/cron/process-score-queue
+├ ƒ /api/cron/process-wallet-recipe
+├ ƒ /api/cron/queue-status
+├ ƒ /api/cron/reconcile-material-mints
+├ ƒ /api/cron/self-mint/assets
+├ ƒ /api/cron/self-mint/reconcile
+├ ƒ /api/cron/sync-chain-events
+├ ƒ /api/health
+├ ƒ /api/market/eth-usd
+├ ƒ /api/material-mint/attempt
+├ ƒ /api/material-mint/authorization
+├ ƒ /api/material-mint/op
+├ ƒ /api/material-mint/op/status
+├ ƒ /api/material-mint/orders
+├ ƒ /api/material-mint/orders/[orderId]
+├ ƒ /api/material-mint/prepare
+├ ƒ /api/material-mint/status
+├ ƒ /api/material-mint/submission
+├ ƒ /api/me/nfts
+├ ƒ /api/me/pond-echo/home
+├ ƒ /api/me/pond-echoes
+├ ƒ /api/me/score-nfts
+├ ƒ /api/me/scores
+├ ƒ /api/me/scores/[id]/events
+├ ƒ /api/mint/material
+├ ƒ /api/mint/score
+├ ƒ /api/music-catalog
+├ ƒ /api/ping
+├ ƒ /api/score-pack/intent
+├ ƒ /api/score-pack/request
+├ ƒ /api/score-pack/status
+├ ƒ /api/score-pack/submission
+├ ƒ /api/score-pack/voucher
+├ ƒ /api/score/save
+├ ƒ /api/scores/[id]/events
+├ ƒ /api/scores/[id]/owner
+├ ƒ /api/scores/[id]/preview
+├ ƒ /api/self-mint/attempt
+├ ƒ /api/self-mint/authorization
+├ ƒ /api/self-mint/order/[orderId]
+├ ƒ /api/self-mint/order/[orderId]/advance
+├ ƒ /api/self-mint/prepare
+├ ƒ /api/self-mint/release
+├ ƒ /api/self-mint/submission
+├ ƒ /api/sounds
+├ ○ /api/tracks                                                      5m      1y
+├ ƒ /api/tracks/[id]
+├ ○ /artist
+├ ƒ /echo/[id]
+├ ƒ /echo/origin/[address]
+├ ○ /lens
+├ ○ /me
+├ ○ /me/material
+├ ƒ /me/material/[orderId]
+├ ƒ /me/mint/[orderId]
+├ ○ /me/test
+├ ○ /score
+├ ○ /score-lab/1
+├ ƒ /score/[id]
+├ ƒ /score/[id]/[contract]/[tokenId]
+├ ƒ /score/[id]/[contract]/[tokenId]/opengraph-image-14tiof
+├ ƒ /score/[id]/[contract]/[tokenId]/pack
+├ ƒ /score/[id]/opengraph-image-x7dn1x
+├ ƒ /score/[id]/poster
+├ ƒ /score/material/[chainId]/[contract]/[tokenId]
+├ ƒ /star
+├ ○ /test
+├ ○ /test1
+├ ○ /test2
+├ ○ /test3
+├ ○ /test4
+├ ○ /test5
+├ ○ /tracks
+├ ƒ /tracks/archive
+├ ○ /tracks/pond
+└ ƒ /v1
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+exit=0

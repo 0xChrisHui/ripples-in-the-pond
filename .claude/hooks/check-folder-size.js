@@ -17,6 +17,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { projectPath, isApiPath } = require('./project-path');
 
 const MAX_FILES = 8;
 
@@ -48,7 +49,7 @@ function normalizePath(p) {
 function isExemptDir(dirPath) {
   const normalized = normalizePath(dirPath);
   // Next.js API route 子树天然会超 8 个端点，整棵 src/app/api/** 豁免
-  if (normalized.includes('/src/app/api/') || normalized.endsWith('/src/app/api')) {
+  if (isApiPath(projectPath(dirPath))) {
     return true;
   }
   // patatap 动画 effects 目录：26 键 → ~21 个独立同构文件，天然 fan-out

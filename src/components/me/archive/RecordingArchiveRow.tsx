@@ -22,7 +22,6 @@ function packEnabledFor(chainId: number): boolean {
 
 type Props = { recording: ArchiveRecording; index: number; onQueued: () => void };
 
-/** clock 为空表示已到期 */
 function remainingLabel(expiresAt: string, now: number): { clock: string | null; urgent: boolean; expired: boolean } {
   const remaining = new Date(expiresAt).getTime() - now;
   if (remaining <= 0) return { clock: null, urgent: true, expired: true };
@@ -36,7 +35,6 @@ function remainingLabel(expiresAt: string, now: number): { clock: string | null;
   return { clock, urgent: remaining <= 60 * 60 * 1000, expired: false };
 }
 
-/** 录音行复用全局 Player 与既有入队 hook，不创建第二条音频路径。 */
 export default function RecordingArchiveRow({ recording, index, onQueued }: Props) {
   const t = useTranslations('me.recording');
   const msgText = useMsg();
@@ -44,16 +42,19 @@ export default function RecordingArchiveRow({ recording, index, onQueued }: Prop
   const auth = useAuth();
   const archiveMint = useArchiveMintContext();
   const { state: mintState, mint, refusal } = useMintScore();
-  const { toggle, playing, currentTrack } = usePlayer();
+  const { toggle, playing, previewId } = usePlayer();
   const [events, setEvents] = useState<KeyEvent[] | null>(recording.events ?? null);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsError, setEventsError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [selfMintBusy, setSelfMintBusy] = useState(false);
-  /** server：服务端/抛出的原文（中文模式照旧显示） */
   const [selfMintError, setSelfMintError] = useState<{ key: 'reconnect' | 'archiveFailed'; server?: string } | null>(null);
   const tPack = useTranslations('me.pack');
-  const [wantPack, setWantPack] = useState(false);
+  const [packOverride, setPackOverride] = useState<boolean | null>(null);
+  const [packSaving, setPackSaving] = useState(false);
+  const packWrite = useRef(false);
+  const [packError, setPackError] = useState(false);
+  const wantPack = packOverride ?? recording.packWanted ?? false;
   const packAvailable = packEnabledFor(archiveMint.chainId);
   const queuedRef = useRef(false);
   const expiredRef = useRef(false);
@@ -64,10 +65,10 @@ export default function RecordingArchiveRow({ recording, index, onQueued }: Prop
     return () => window.clearInterval(timer);
   }, []);
 
-  const trackId = recording.track?.id ?? '';
-  const isPlaying = playing && currentTrack?.id === trackId;
+  const recordingId = recording.key;
+  const isPlaying = playing && previewId === recordingId;
   const canPlay = Boolean(recording.track && recording.pendingScoreId && recording.eventCount > 0);
-  useEventsPlayback({ events: events ?? [], trackId });
+  useEventsPlayback({ events, recordingId });
 
   useEffect(() => {
     if (mintState === 'success' && !queuedRef.current) {
@@ -75,11 +76,13 @@ export default function RecordingArchiveRow({ recording, index, onQueued }: Prop
       callbackRef.current();
     }
   }, [mintState]);
-
   /** 勾选意图写库并绑定该作品：关页后 OP 仍会在 Score 铸成时自动开包。 */
   async function togglePack(next: boolean) {
-    if (!recording.pendingScoreId) return;
-    setWantPack(next);
+    if (!recording.pendingScoreId || packWrite.current) return;
+    packWrite.current = true;
+    setPackSaving(true);
+    setPackError(false);
+    setPackOverride(next);
     try {
       const token = await auth.getAccessToken();
       if (!token) throw new Error('unauthenticated');
@@ -90,33 +93,35 @@ export default function RecordingArchiveRow({ recording, index, onQueued }: Prop
       });
       if (!response.ok) throw new Error('intent');
     } catch {
-      setWantPack(!next);
+      setPackOverride(packOverride);
+      setPackError(true);
+    } finally {
+      packWrite.current = false;
+      setPackSaving(false);
     }
   }
 
   async function playRecording() {
     const { track, pendingScoreId } = recording;
     if (!track || !pendingScoreId || eventsLoading) return;
-    if (events) {
-      void toggle(track);
-      return;
-    }
-    setEventsLoading(true);
-    setEventsError(false);
-    try {
-      const token = await auth.getAccessToken();
-      if (!token) throw new Error('登录凭证暂不可用');
-      const loaded = await fetchMyScoreEvents(token, pendingScoreId);
-      setEvents(loaded);
-      void toggle(track);
-    } catch (error) {
-      console.error('录音播放加载失败:', error);
-      setEventsError(true);
-    } finally {
-      setEventsLoading(false);
-    }
+    const prepare = events ? undefined : async () => {
+      setEventsLoading(true);
+      setEventsError(false);
+      try {
+        const token = await auth.getAccessToken();
+        if (!token) throw new Error('登录凭证暂不可用');
+        setEvents(await fetchMyScoreEvents(token, pendingScoreId));
+        return !document.hidden;
+      } catch (error) {
+        console.error('录音播放加载失败:', error);
+        setEventsError(true);
+        return false;
+      } finally {
+        setEventsLoading(false);
+      }
+    };
+    await toggle(track, { id: recordingId, prepare });
   }
-
   async function prepareEthereumMint() {
     const wallet = auth.selectedExternalWallet;
     if (!wallet || !auth.walletCapability.canSelfPayEthGas || !recording.pendingScoreId) {
@@ -179,17 +184,20 @@ export default function RecordingArchiveRow({ recording, index, onQueued }: Prop
           )}
           {packAvailable && mintState !== 'queued' && mintState !== 'success' && (
             <label className="me-archive-row__pack" title={tPack('hint')}>
-              <input type="checkbox" checked={wantPack} onChange={(e) => void togglePack(e.target.checked)} />
+              <input type="checkbox" checked={wantPack} disabled={packSaving || recording.packWanted === undefined}
+                onChange={(e) => void togglePack(e.target.checked)} />
               {tPack('label')}
             </label>
           )}
+          {packAvailable && packError && <small role="alert">{tPack('saveFailed')}</small>}
           {mintState === 'queued' || mintState === 'success' ? (
             <span>{mintState === 'queued' ? t('minting') : t('submitted')}</span>
           ) : (
             <button className="me-archive-row__mint" type="button"
-              disabled={selfMintBusy}
+              disabled={selfMintBusy || packSaving || (packAvailable && recording.packWanted === undefined)}
               aria-label={t('mintLabel', { title })}
               onClick={() => {
+                if (packWrite.current) return;
                 if (archiveMint.chainId === 1 || archiveMint.chainId === 11155111) {
                   void prepareEthereumMint();
                 } else void mint(recording.pendingScoreId!);

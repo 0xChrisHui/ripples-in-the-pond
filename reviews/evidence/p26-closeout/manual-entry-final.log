@@ -1,0 +1,12 @@
+﻿desktop pack HTTP 200 expected 200
+phone gate HTTP 302 expected 302
+phone forbidden without cookie HTTP 403 expected 403
+phone me HTTP 200 expected 200
+phone recordings HTTP 200 expected 200
+phone recording events HTTP 200 expected 200
+phone lens HTTP 200 expected 200
+phone v1 HTTP 200 expected 200
+phone test3 HTTP 200 expected 200
+phone audio HTTP 200 expected 200
+phone cron excluded HTTP 404 expected 404
+exit=0

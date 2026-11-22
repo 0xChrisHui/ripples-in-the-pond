@@ -1,0 +1,142 @@
+{
+  "schema": "p15-i.score-start.v2",
+  "measuredAt": "2026-11-21T05:57:54.094Z",
+  "siteBase": "http://127.0.0.1:3128",
+  "cacheBoundary": "cold 每次清 HTTP/Cache Storage；hot 连续完整导航且不清缓存",
+  "cold": {
+    "requested": 1,
+    "valid": 0,
+    "shellP50Ms": null,
+    "shellP95Ms": null,
+    "resourceP50Ms": null,
+    "resourceP95Ms": null,
+    "firstSoundP50Ms": null,
+    "firstSoundP95Ms": null,
+    "shellToSoundP50Ms": null,
+    "shellToSoundP95Ms": null,
+    "samples": [
+      {
+        "classification": "cold",
+        "index": 1,
+        "tokenId": 1,
+        "beforeClick": {
+          "state": "error",
+          "shellAt": 660.3999999999069,
+          "responseStart": 28.5999999998603,
+          "domContentLoaded": 670.7999999998137,
+          "resourceLoadMs": null,
+          "audioResources": [
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/7b89a4fd5e90ede0-s.p.woff2",
+              "duration": 384.69999999995343,
+              "transferSize": 38076
+            },
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/22a5144ee8d83bca-s.p.woff2",
+              "duration": 373.10000000009313,
+              "transferSize": 29588
+            },
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/7d4881bb7e1bf84d-s.p.woff2",
+              "duration": 366.60000000009313,
+              "transferSize": 23408
+            },
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/fb751edd4b3a9ca4-s.p.woff2",
+              "duration": 68.60000000009313,
+              "transferSize": 26516
+            },
+            {
+              "name": "http://127.0.0.1:3128/media/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+              "duration": 27.5999999998603,
+              "transferSize": 41617
+            }
+          ]
+        },
+        "afterClick": {
+          "state": "error",
+          "decodeMs": null,
+          "firstSoundExpectedMs": null,
+          "startupClosureAt": null,
+          "allResourcesAt": null,
+          "intentToScheduledMs": null,
+          "shellToScheduledMs": null
+        },
+        "successful": false,
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        ],
+        "pageErrors": []
+      }
+    ]
+  },
+  "hot": {
+    "requested": 1,
+    "valid": 0,
+    "shellP50Ms": null,
+    "shellP95Ms": null,
+    "resourceP50Ms": null,
+    "resourceP95Ms": null,
+    "firstSoundP50Ms": null,
+    "firstSoundP95Ms": null,
+    "shellToSoundP50Ms": null,
+    "shellToSoundP95Ms": null,
+    "samples": [
+      {
+        "classification": "hot",
+        "index": 1,
+        "tokenId": 1,
+        "beforeClick": {
+          "state": "error",
+          "shellAt": 1691.6000000000931,
+          "responseStart": 57.10000000009313,
+          "domContentLoaded": 1690.8000000000466,
+          "resourceLoadMs": null,
+          "audioResources": [
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/22a5144ee8d83bca-s.p.woff2",
+              "duration": 0,
+              "transferSize": 0
+            },
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/7d4881bb7e1bf84d-s.p.woff2",
+              "duration": 0,
+              "transferSize": 0
+            },
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/7b89a4fd5e90ede0-s.p.woff2",
+              "duration": 0,
+              "transferSize": 0
+            },
+            {
+              "name": "http://127.0.0.1:3128/_next/static/media/fb751edd4b3a9ca4-s.p.woff2",
+              "duration": 0,
+              "transferSize": 0
+            },
+            {
+              "name": "http://127.0.0.1:3128/media/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+              "duration": 66,
+              "transferSize": 41617
+            }
+          ]
+        },
+        "afterClick": {
+          "state": "error",
+          "decodeMs": null,
+          "firstSoundExpectedMs": null,
+          "startupClosureAt": null,
+          "allResourcesAt": null,
+          "intentToScheduledMs": null,
+          "shellToScheduledMs": null
+        },
+        "successful": false,
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        ],
+        "pageErrors": []
+      }
+    ]
+  },
+  "pass": false
+}

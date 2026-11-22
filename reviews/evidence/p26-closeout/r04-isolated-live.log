@@ -1,0 +1,8 @@
+﻿POST /api/self-mint/authorization 200
+POST /api/self-mint/attempt 200
+POST /api/self-mint/submission 200
+POST /api/self-mint/order/0xecececececececececececececececececececececececececececececececec/advance 202
+GET /api/self-mint/order/0xecececececececececececececececececececececececececececececececec 200
+GET /api/self-mint/order/0xecececececececececececececececececececececececececececececececec 200
+R04 {"orderId":"0xecececececececececececececececececececececececececececececececec","mint":"0x044aeed9d12a5006d96cd21bbf7e610681daa3175a3ad9cbd3b9de05e8d6a490","transfer":"0x3d0b560d92ade566fd78f9ed3562daee0cbd30979f4d2d20c81ab82ee01100d2","owner":"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266","row":{"status":"success","recipient_address":"0x90f79bf6eb2c4f870365e785982e1f101e93b906","tx_hash":"0x044aeed9d12a5006d96cd21bbf7e610681daa3175a3ad9cbd3b9de05e8d6a490","block_number":16}}
+exit=0

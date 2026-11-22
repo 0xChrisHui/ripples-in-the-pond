@@ -1,0 +1,4 @@
+﻿R10 移动读数 {"start":{"pan":[0,0],"hidden":0,"visible":30},"after":{"pan":[640,230],"hidden":30,"visible":0}}
+R10 {"start":{"pan":[0,0],"hidden":0,"visible":30},"panned":{"pan":[640,230],"hidden":30,"visible":0},"reset":{"pan":[0,0],"hidden":0,"visible":30}}
+通过 r10
+exit=0

@@ -23,7 +23,10 @@ function harness() {
     '@/src/components/pond-gl-test3/pointer-fx': { getPointerFx: () => ({ mx: 0, my: 0 }), getCameraFx: () => ({}), depthOf: () => .5, resetDepthShift() {} },
     '@/src/components/pond-gl-test3/sphere-projection': { unproject: (x, y) => ({ x, y }), project: () => ({ scale: 1 }) },
     '@/src/components/pond-gl-test3/water/water-level': { getEffectiveWaterLevel: () => .5 },
-    '@/src/components/pond-gl-test3/spheres/gl-sim-setup': { buildGlNodes: () => ({ nodes: [node] }), setupGlSimulation: () => ({ sim }) },
+    '@/src/components/pond-gl-test3/spheres/gl-sim-setup': {
+      buildGlNodes: () => ({ nodes: [node] }), setupGlSimulation: () => ({ sim, anchors: new Map() }),
+      resizeGlSim: (_sim, nodes, _anchors, sx, sy) => nodes.forEach(n => { n.x *= sx; n.y *= sy; }),
+    },
     '@/src/components/pond-gl-test3/reduced-motion': { prefersReducedMotion: () => false },
   };
   const window = { innerWidth: 800, innerHeight: 700,
@@ -47,14 +50,14 @@ function harness() {
   function frame(at) { now = at; const current = [...frames.values()]; frames.clear(); current.forEach(fn => fn(now)); }
   return { node, rect, render, frame, window, resize: () => events.resize(), rotate: () => events.orientationchange() };
 }
-test('真实Hook：播放中resize和转屏只重算半径，继续自由移动', () => {
+test('真实Hook：播放中resize和转屏按新视口缩放位置，继续自由移动', () => {
   const h = harness(); h.render(true);
   assert.deepEqual([h.node.fx, h.node.fy], [null, null]);
   const position = [h.node.x, h.node.y];
   h.rect.width = h.rect.height = 300; h.window.innerWidth = 1100;
   h.resize(); h.frame(20);
   assert.deepEqual([h.node.fx, h.node.fy], [null, null], 'resize不能重新固定播放中的球');
-  assert.deepEqual([h.node.x, h.node.y], position); assert.equal(h.node.radius, 150);
+  assert.deepEqual([h.node.x, h.node.y], [position[0] * 1100 / 800, position[1]]); assert.equal(h.node.radius, 150);
   h.rect.width = h.rect.height = 220; h.rotate(); h.frame(40);
   assert.deepEqual([h.node.fx, h.node.fy], [null, null]); assert.equal(h.node.radius, 110);
 });

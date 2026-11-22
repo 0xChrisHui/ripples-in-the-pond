@@ -7,7 +7,7 @@ import {
   GROUPS,
   getGroupTracks,
   getGroupTargetCount,
-  padTracksToTarget,
+  limitTracksToTarget,
   type GroupId,
   type SimNode,
   type SimLink,
@@ -125,7 +125,7 @@ export function useGlSim(active: boolean): GlSim {
     }
     const w = window.innerWidth, h = window.innerHeight;
     sizeRef.current = { w, h };
-    const show = padTracksToTarget(getGroupTracks(groupId, tracks), getGroupTargetCount(groupId));
+    const show = limitTracksToTarget(getGroupTracks(groupId, tracks), getGroupTargetCount(groupId));
     const { nodes: built, links, assignment } = buildGlNodes(show, groupId);
     alignWaterLineTo(medianOf(built.map((n) => n.z))); // 默认水线对齐球深度中位数 → 滚轮任一方向即穿越水面(零死区)
     simRef.current?.stop();
@@ -173,7 +173,7 @@ export function useGlSim(active: boolean): GlSim {
   // J4 — 音频预热：当前组曲目各拉前 300KB（6 worker 并发），点播放更跟手（移植 Archipelago）。
   useEffect(() => {
     if (!active || tracks.length === 0) return;
-    const padded = padTracksToTarget(getGroupTracks(groupId, tracks), getGroupTargetCount(groupId));
+    const padded = limitTracksToTarget(getGroupTracks(groupId, tracks), getGroupTargetCount(groupId));
     let cancelled = false;
     const queue = padded.filter((t) => t.audio_url);
     const workers = Array.from({ length: 6 }, async () => {

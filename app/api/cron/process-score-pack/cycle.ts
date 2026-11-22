@@ -4,16 +4,24 @@ import type { PackOrderRow } from '@/src/lib/score-pack/orders';
 import { promoteOpIntents } from './intents';
 import { reconcileOrder, sendSponsoredOrder } from './steps';
 
-function load(statuses: string[], batch: number, extra?: (q: ReturnType<typeof base>) => ReturnType<typeof base>) {
-  const query = base(statuses, batch);
-  return (extra ? extra(query) : query).then(({ data, error }) => {
+function load(query: ReturnType<typeof base>) {
+  return query.then(({ data, error }) => {
     if (error) throw error;
     return (data ?? []) as PackOrderRow[];
   });
 }
-function base(statuses: string[], batch: number) {
-  return supabaseAdmin.from('score_pack_orders').select('*').in('status', statuses)
-    .order('created_at').limit(batch);
+function base(statuses: string[]) {
+  return supabaseAdmin.from('score_pack_orders').select('*').in('status', statuses);
+}
+
+async function reconcileNext(order: PackOrderRow) {
+  // 等待中的订单也要轮转，两个 cron 同时选中一笔时只让先更新的一方对账。
+  const updatedAt = new Date(Math.max(Date.now(), Date.parse(order.updated_at) + 1)).toISOString();
+  const { data, error } = await supabaseAdmin.from('score_pack_orders').update({ updated_at: updatedAt })
+    .eq('id', order.id).eq('status', order.status).eq('updated_at', order.updated_at)
+    .select('id').maybeSingle();
+  if (error) throw error;
+  return data ? reconcileOrder(order) : 'skipped';
 }
 
 export type CycleOptions = {
@@ -28,12 +36,13 @@ export async function runScorePackCycle({ batch, deadline = Date.now() + 25_000 
   const summary: Record<string, number> = {};
   const bump = (key: string) => { summary[key] = (summary[key] ?? 0) + 1; };
   const intents = await promoteOpIntents(batch);
-  const active = await load(['awaiting_wallet', 'unsent', 'submitted_unknown', 'confirming', 'queued'], batch);
-  for (const order of active) bump(await reconcileOrder(order).catch(() => 'failed'));
+  const active = await load(base(['awaiting_wallet', 'unsent', 'submitted_unknown', 'confirming', 'queued'])
+    .order('updated_at').order('created_at').order('id').limit(batch));
+  for (const order of active) bump(await reconcileNext(order).catch(() => 'failed'));
 
   const now = new Date().toISOString();
-  const queued = await load(['queued'], batch, (q) => q.or(`next_attempt_at.is.null,next_attempt_at.lte.${now}`)
-    .eq('mode', 'op_sponsored'));
+  const queued = await load(base(['queued']).or(`next_attempt_at.is.null,next_attempt_at.lte.${now}`)
+    .eq('mode', 'op_sponsored').order('created_at').limit(batch));
   for (const order of queued) {
     if (deadline - Date.now() < 15_000) break;
     bump(await sendSponsoredOrder(order, randomUUID(), deadline));

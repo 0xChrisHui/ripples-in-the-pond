@@ -23,6 +23,7 @@ const IDLE_THRESHOLD_MS = 5000; // v87 G3 — 5s 无输入进入 idle 半频模�
 
 interface Args {
   svgRef: React.RefObject<SVGSVGElement | null>;
+  zoomGRef: React.RefObject<SVGGElement | null>;
   simNodes: SimNode[];
   simLinks: SimLink[];
   assignment: Map<string, number>;
@@ -56,12 +57,6 @@ export function useSphereSim(a: Args): void {
     initActivityTracking();
     let idleFrame = 0; // v87 G3 — idle 半频计数器
 
-    // v87 perf — tick 闭包共享状态
-    // - filterFrame: focus filter 节流计数器（每 4 帧重算一次 ≈ 15Hz）
-    // - filterCache: 每球的上次 filter 字符串，差异时才 setAttribute
-    // - lastFilterEnabled: 跟踪 focus+layerWave2 开关，关闭时清残留 filter
-    // - visibleCache: viewport cull 状态缓存，状态变化时才动 display
-    // - lastViewportCullEnabled: 关闭 cull 时一次性恢复全部 display
     let filterFrame = 0;
     const FILTER_THROTTLE = 4;
     const filterCache = new Map<string, string>();
@@ -107,6 +102,7 @@ export function useSphereSim(a: Args): void {
       const svg = a.svgRef.current;
       const vw = svg?.clientWidth ?? 0;
       const vh = svg?.clientHeight ?? 0;
+      const transform = e.viewportCull ? a.zoomGRef.current?.getCTM() : null;
       if (!e.viewportCull && lastViewportCullEnabled) {
         a.simNodes.forEach((n) => {
           const el = a.nodeRefMap.current.get(n.id);
@@ -167,11 +163,15 @@ export function useSphereSim(a: Args): void {
         // v87 perf — viewport cull：球边界完全在视口外则隐藏，跳过 transform 写入
         if (e.viewportCull && vw > 0 && vh > 0) {
           const screenR = n.radius * scale * 1.16;
+          const screenX = x * (transform?.a ?? 1) + (transform?.e ?? 0);
+          const screenY = y * (transform?.d ?? 1) + (transform?.f ?? 0);
+          const radiusX = screenR * Math.abs(transform?.a ?? 1);
+          const radiusY = screenR * Math.abs(transform?.d ?? 1);
           const visible =
-            x + screenR > -VIEWPORT_MARGIN &&
-            x - screenR < vw + VIEWPORT_MARGIN &&
-            y + screenR > -VIEWPORT_MARGIN &&
-            y - screenR < vh + VIEWPORT_MARGIN;
+            screenX + radiusX > -VIEWPORT_MARGIN &&
+            screenX - radiusX < vw + VIEWPORT_MARGIN &&
+            screenY + radiusY > -VIEWPORT_MARGIN &&
+            screenY - radiusY < vh + VIEWPORT_MARGIN;
           if (visibleCache.get(n.id) !== visible) {
             el.style.display = visible ? '' : 'none';
             visibleCache.set(n.id, visible);

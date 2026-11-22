@@ -50,35 +50,40 @@ export default function SphereHit({ node, glSim, isPlaying, showLabels, glHealth
   const finishDrag = useCallback(() => {
     const state = drag.current;
     if (!state.down && !state.moved) return;
-    endNodeDrag(node);
-    glSim.simRef.current?.alphaTarget(0.008);
+    if (!lensMode && state.moved) {
+      endNodeDrag(node);
+      glSim.simRef.current?.alphaTarget(0.008);
+    }
     drag.current = { down: false, moved: false, x: 0, y: 0 };
-  }, [glSim.simRef, node]);
+  }, [glSim.simRef, lensMode, node]);
 
   useEffect(() => () => finishDrag(), [finishDrag]);
   useEffect(() => { window.addEventListener('pond-pinch-start', finishDrag); return () => window.removeEventListener('pond-pinch-start', finishDrag); }, [finishDrag]);
 
   const onDown = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (isPinching()) return;
+    if (isPinching() || !event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { down: true, moved: false, x: event.clientX, y: event.clientY };
   };
   const onMove = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (isPinching()) { finishDrag(); return; }
     const state = drag.current;
-    if (!state.down || lensMode) return;
+    if (!state.down || !event.isPrimary) return;
     if (!state.moved) {
       if (Math.hypot(event.clientX - state.x, event.clientY - state.y) < DRAG_THRESHOLD) return;
       state.moved = true;
+      if (lensMode) return;
       glSim.simRef.current?.alphaTarget(0.08).restart();
     }
+    if (lensMode) return;
     const point = unproject(event.clientX, event.clientY, depthOf(node), currentSphereContext(), node);
     setNodeDrag(node, point.x, point.y);
   };
   const onUp = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (isPinching()) { finishDrag(); return; }
-    if (!drag.current.down) return;
-    const shouldToggle = !drag.current.moved;
+    const { down, moved, x, y } = drag.current;
+    if (!down || !event.isPrimary) return;
+    const shouldToggle = !moved && Math.hypot(event.clientX - x, event.clientY - y) < DRAG_THRESHOLD;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -89,9 +94,9 @@ export default function SphereHit({ node, glSim, isPlaying, showLabels, glHealth
       event.currentTarget.blur();
     }
   };
-  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    // 指针在 pointerup 已处理，原生按钮 click 保留键盘和辅助技术入口。
+    if (event.detail !== 0) return;
     if (!(lensMode && getLensBridge().activate?.(node, 'key'))) togglePlayback();
   };
 
@@ -99,7 +104,7 @@ export default function SphereHit({ node, glSim, isPlaying, showLabels, glHealth
     <button type="button" ref={register} data-track-id={node.track?.id} data-echo-id={node.echo?.identity} data-render-node-id={node.id}
       aria-label={t(isPlaying ? 'pauseTitle' : 'playTitle', { title: node.echo ? `36 · ECHO #${node.echo.tokenId}` : title })} aria-pressed={isPlaying}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
-      onPointerCancel={finishDrag} onLostPointerCapture={finishDrag} onKeyDown={onKeyDown}
+      onPointerCancel={finishDrag} onLostPointerCapture={finishDrag} onClick={onClick}
       onFocus={(event) => { if (lensMode && event.currentTarget.matches(':focus-visible')) getLensBridge().focus?.(node); }}
       // 焦点转入面板时保留选中（面板要靠它保持打开）；真正离开功能层由面板的 blur 负责清。
       onBlur={(event) => {

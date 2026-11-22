@@ -1,0 +1,11 @@
+﻿POST /api/mint/material 200
+GET /api/cron/process-mint-queue 200
+GET /api/cron/process-mint-queue 200
+GET /api/cron/process-mint-queue 200
+R33 {"id":"cff294f7-f176-4db7-8576-923bc8fb17c2","tokenId":260100,"bad":"0x73ee995d95579d8efbb1f94d9e46b7626d7d4871843111b9691ad7d579fc3fdb","failed":{"result":"chain_failed","jobId":"cff294f7-f176-4db7-8576-923bc8fb17c2","scorePack":{"intents":{"promoted":0,"kept":0,"dropped":0}}},"cleared":["pending",null,null,1],"send":{"result":"sent","jobId":"cff294f7-f176-4db7-8576-923bc8fb17c2","txHash":"0xb2fe7f2104fb094c422a10940682999c683d9ade82091ecc201b0e81968f089e","scorePack":{"intents":{"promoted":0,"kept":0,"dropped":0}}},"confirmed":{"result":"confirmed","jobId":"cff294f7-f176-4db7-8576-923bc8fb17c2","txHash":"0xb2fe7f2104fb094c422a10940682999c683d9ade82091ecc201b0e81968f089e","scorePack":{"intents":{"promoted":0,"kept":0,"dropped":0}}},"stored":{"token_id":260100,"tx_hash":"0xb2fe7f2104fb094c422a10940682999c683d9ade82091ecc201b0e81968f089e"},"balance":"1"}
+POST /api/mint/material 200
+GET /api/cron/process-mint-queue 200
+GET /api/cron/process-mint-queue 200
+POST /api/mint/material 409
+R33 安全分支 {"reset":{"result":"reset_before_send","jobId":"0312d4a0-8b5d-4d91-a971-510b3d4daf39","scorePack":{"intents":{"promoted":0,"kept":0,"dropped":0}}},"unknown":{"result":"stuck_needs_review","jobId":"0312d4a0-8b5d-4d91-a971-510b3d4daf39","scorePack":{"intents":{"promoted":0,"kept":0,"dropped":0}}},"retry":{"error":"上次铸造未完成，需人工核查","alreadyMinted":false,"needsReview":true}}
+exit=0

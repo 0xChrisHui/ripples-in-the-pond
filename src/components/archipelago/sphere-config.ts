@@ -125,16 +125,9 @@ export function getGroupTargetCount(_gid: GroupId): number {
   return targets[_gid];
 }
 
-// DB < target 时循环 padding；改 week 1..target 让颜色/size 各异；id 加后缀避 React key 冲突
-export function padTracksToTarget(real: Track[], target: number): Track[] {
-  if (real.length === 0) return [];
-  if (real.length >= target) return real.slice(0, target);
-  const padded: Track[] = [];
-  for (let i = 0; i < target; i++) {
-    const src = real[i % real.length];
-    padded.push({ ...src, id: i < real.length ? src.id : `${src.id}-fill-${i}`, week: i + 1 });
-  }
-  return padded;
+// 曲库不足时按实际数量渲染，保留正式曲目的编号和身份。
+export function limitTracksToTarget(real: Track[], target: number): Track[] {
+  return real.slice(0, target);
 }
 
 // week 派生 importance + 颜色，全 deterministic

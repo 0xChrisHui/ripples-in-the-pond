@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 兼容历史 OP queue，并以 P16 统一 claim 排除所有已选择铸造方式的草稿。
-    const [queueResult, claimResult] = await timing.measure('db', () => Promise.all([
+    const [queueResult, claimResult, packResult] = await timing.measure('db', () => Promise.all([
       supabaseAdmin
         .from('score_nft_queue')
         .select('pending_score_id')
@@ -37,9 +37,12 @@ export async function GET(req: NextRequest) {
         .select('pending_score_id')
         .eq('user_id', auth.userId)
         .neq('status', 'released'),
+      supabaseAdmin.from('score_pack_intents').select('pending_score_id').eq('user_id', auth.userId),
     ]));
     if (queueResult.error) throw queueResult.error;
     if (claimResult.error) throw claimResult.error;
+    if (packResult.error) throw packResult.error;
+    const packIntents = new Set((packResult.data ?? []).map((row) => row.pending_score_id));
 
     const enqueuedIds = [...new Set([
       ...(queueResult.data ?? []).map((row) => row.pending_score_id),
@@ -105,6 +108,7 @@ export async function GET(req: NextRequest) {
           ...(light ? {} : { events }),
           seq: trackCounts.get(s.track_id) ?? 1,
           eventCount,
+          packWanted: packIntents.has(s.id),
           createdAt: s.created_at,
           expiresAt: s.expires_at,
         }];

@@ -1,0 +1,14 @@
+psql.exe : psql:D:/Temp/Hui/pond-p26-pg-ca6dd368/original-068-repro.sql:17: NOTICE:  00000: P26 original 068 after simu
+lated upload entry: cancelled=t
+所在位置 行:30 字符: 1
++ & $p26Psql -X -w -h 127.0.0.1 -p 55426 -U p26_owner -d pond_p26_isola ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql:D:/Temp/Hu...ry: cancelled=t:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+LOCATION:  exec_stmt_raise, pl_exec.c:3927
+psql:D:/Temp/Hui/pond-p26-pg-ca6dd368/original-068-repro.sql:17: ERROR:  P0004: started upload must refuse cancellation
+ before txid is known
+CONTEXT:  PL/pgSQL function inline_code_block line 15 at ASSERT
+LOCATION:  exec_stmt_assert, pl_exec.c:3972
+REPRO_EXIT=3

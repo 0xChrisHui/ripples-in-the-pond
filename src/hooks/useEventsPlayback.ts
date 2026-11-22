@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { usePlayer } from '@/src/components/player/PlayerProvider';
 import { useJam } from './useJam';
 import type { KeyEvent } from '@/src/types/jam';
@@ -14,16 +15,25 @@ import type { KeyEvent } from '@/src/types/jam';
  */
 export function useEventsPlayback({
   events,
-  trackId,
+  recordingId,
 }: {
-  events: KeyEvent[];
-  trackId: string;
+  events: KeyEvent[] | null;
+  recordingId: string;
 }) {
-  const { playing, currentTrack, getCurrentTime, startedAt } = usePlayer();
+  const { playing, previewId, stopPreview, getCurrentTime, startedAt } = usePlayer();
   const { playSound, ready, decodeReady, triggerDecode } = useJam();
-  const indexRef = useRef(0);
+  const isArchive = usePathname() === '/me';
 
-  const isMine = playing && currentTrack?.id === trackId;
+  const isMine = isArchive && playing && previewId === recordingId;
+  useEffect(() => {
+    if (!isArchive) return;
+    const stopWhenHidden = () => { if (document.hidden) stopPreview(recordingId); };
+    document.addEventListener('visibilitychange', stopWhenHidden);
+    return () => {
+      document.removeEventListener('visibilitychange', stopWhenHidden);
+      stopPreview(recordingId);
+    };
+  }, [isArchive, recordingId, stopPreview]);
 
   // A13: 播放开始且 mp3 就绪时，立刻主动触发 AudioBuffer decode（不等第一次 playSound 懒触发）
   useEffect(() => {
@@ -32,20 +42,17 @@ export function useEventsPlayback({
 
   // 等 decodeReady 才启动 RAF 事件时钟，确保 playSound 调用时 buffer 已就绪
   useEffect(() => {
-    if (!isMine || !decodeReady) return;
+    if (!isMine || !decodeReady || !events?.length || document.hidden) return;
 
-    indexRef.current = 0;
+    // 按下时间可能与松键后写入数组的顺序不同。
+    const ordered = [...events].sort((a, b) => a.time - b.time);
+    let index = 0;
     let raf = 0;
     const tick = () => {
+      if (document.hidden) return;
       const elapsedMs = (getCurrentTime() - startedAt) * 1000;
-      while (
-        indexRef.current < events.length &&
-        events[indexRef.current].time <= elapsedMs
-      ) {
-        playSound(events[indexRef.current].key);
-        indexRef.current++;
-      }
-      if (indexRef.current < events.length) {
+      while (index < ordered.length && ordered[index].time <= elapsedMs) playSound(ordered[index++].key);
+      if (index < ordered.length) {
         raf = requestAnimationFrame(tick);
       }
     };

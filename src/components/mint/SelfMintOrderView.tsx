@@ -44,7 +44,7 @@ export default function SelfMintOrderView({ orderId, onClose }: {
   const errorText = (value: ViewError) => serverText(value.server, t(`errors.${value.key}`));
 
   useEffect(() => { setRecoverableHash(readMintHash(orderId)); }, [orderId]);
-  useMintDialogFocus(dialogRef, closeRef, busyRef);
+  useMintDialogFocus(dialogRef, closeRef, busyRef, Boolean(order || error));
 
   const load = useCallback(async () => {
     const token = await getAccessToken();
@@ -192,7 +192,7 @@ export default function SelfMintOrderView({ orderId, onClose }: {
             onClick={() => void send()}>{busy ? t('openingWallet') : gasEstimate?.enough
               ? t('confirmMint', { usd: formatGasUsd(gasEstimate.usd) })
               : gasEstimate ? t('noBalance') : t('waitingGas')}</button>}
-          {canSend && gasError && <button type="button" className="self-mint-status__quiet"
+          {canSend && (gasError || gasEstimate?.enough === false) && <button type="button" className="self-mint-status__quiet"
             disabled={busy} onClick={() => void loadGas()}>{t('reestimate')}</button>}
           {recoverableHash && order.sendAttempted && !order.txHash && order.authorizationDigest && (
             <button type="button" disabled={busy} onClick={() => void recover()}>

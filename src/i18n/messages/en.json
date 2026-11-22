@@ -244,7 +244,8 @@
     },
     "pack": {
       "label": "Also open the asset pack",
-      "hint": "Once the Score is minted, the sounds and background track it uses are put in automatically. Free on OP; assets can't be transferred on their own."
+      "hint": "Once the Score is minted, the sounds and background track it uses are put in automatically. Free on OP; assets can't be transferred on their own.",
+      "saveFailed": "Could not save your pack preference. The previous setting was restored."
     }
   },
   "player": {

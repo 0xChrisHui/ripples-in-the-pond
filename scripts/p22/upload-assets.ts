@@ -20,9 +20,15 @@ const save = () => writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`)
 
 async function put(key: string, buffer: Buffer, contentType: string): Promise<string> {
   const known = ledger[key];
-  if (known?.state === 'uploaded' && known.txId) return known.txId;
-  if (known?.state === 'pending') throw new Error(`${key} 上一次上传结果未知，已熔断，请先人工核对`);
   const sha256 = createHash('sha256').update(buffer).digest('hex');
+  if (known?.state === 'pending') throw new Error(`${key} 上一次上传结果未知，已熔断，请先人工核对`);
+  if (known?.state === 'uploaded') {
+    if (!known.txId || !TX.test(known.txId) || known.sha256 !== sha256
+      || known.bytes !== buffer.length || known.contentType !== contentType) {
+      throw new Error(`${key} 的当前内容或上传凭证与账本不一致，请核对后使用新的版本身份`);
+    }
+    return known.txId;
+  }
   ledger[key] = { state: 'pending', sha256, bytes: buffer.length, contentType };
   save();
   const result = await uploadBuffer(buffer, contentType, [{ name: 'App-Name', value: 'ripples-p22' }]);

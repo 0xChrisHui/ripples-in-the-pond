@@ -1,0 +1,5 @@
+旧版 SVG 球数 30 曲名与数据库一致
+通过 R08 旧版 SVG 球保留隔离库曲目及数量
+[AutoDpr] 低 FPS(5) → 降 DPR 到 1.5
+通过 R30 可见页面持续低于 10fps 时降低 DPR
+LEGACY_EXIT=0

@@ -5,7 +5,7 @@
  */
 import { createPublicClient, createWalletClient, getAddress, http, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { mainnet, optimism, optimismSepolia } from 'viem/chains';
+import { optimismSepolia, sepolia } from 'viem/chains';
 import { POND_ASSET_ABI, SCORE_OWNER_ABI, SCORE_PACK_OPENER_ABI } from '../../src/lib/score-pack/contract';
 import { buildVoucher, signVoucher } from '../../src/lib/score-pack/voucher';
 
@@ -16,9 +16,14 @@ const env = (name: string) => {
 };
 
 async function main() {
-  const chain = process.env.CHAIN_ID === '1' ? mainnet : process.env.CHAIN_ID === '10' ? optimism : optimismSepolia;
+  const requested = env('CHAIN_ID');
+  if (requested !== String(optimismSepolia.id) && requested !== String(sepolia.id)) {
+    throw new Error('固定素材的开包验收只允许 OP Sepolia 或 Ethereum Sepolia');
+  }
+  const chain = requested === String(sepolia.id) ? sepolia : optimismSepolia;
   const chainId = chain.id;
   const publicClient = createPublicClient({ chain, transport: http(env('RPC_URL')) });
+  if (await publicClient.getChainId() !== chainId) throw new Error('RPC 返回的链与请求的测试链不一致');
   const submitter = privateKeyToAccount(env('SUBMITTER_KEY') as Hex);
   const wallet = createWalletClient({ account: submitter, chain, transport: http(env('RPC_URL')) });
   const opener = getAddress(env('OPENER'));
@@ -36,6 +41,7 @@ async function main() {
     args: [voucher, signed.signer, signed.signature],
   });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') throw new Error('测试链开包交易已回滚');
   console.log('open tx', hash, receipt.status, 'gas', receipt.gasUsed);
 
   const account = await publicClient.readContract({

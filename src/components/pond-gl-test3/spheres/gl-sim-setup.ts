@@ -9,6 +9,8 @@ import {
   forceY,
   type Simulation,
   type ForceCenter,
+  type ForceX,
+  type ForceY,
 } from 'd3-force';
 import {
   CFG,
@@ -140,6 +142,8 @@ export function resizeGlSim(
     if (n.fy != null) n.fy *= sy;
   }
   anchors.forEach((a) => { a.x *= sx; a.y *= sy; });
+  (sim.force('cluster-x') as ForceX<GlPhysNode> | undefined)?.x(n => anchors.get(n.id)?.x ?? width / 2);
+  (sim.force('cluster-y') as ForceY<GlPhysNode> | undefined)?.y(n => anchors.get(n.id)?.y ?? height / 2);
   const center = sim.force('center') as ForceCenter<GlPhysNode> | undefined;
   if (center) center.x(width / 2).y(height / 2);
   // 边界 clamp 重注册到新宽高（旧 tick 闭包捕获的是旧 width/height）

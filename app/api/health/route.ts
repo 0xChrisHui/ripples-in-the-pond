@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     wallet: 'ok',
     walletBalance: '0',
     pendingJobs: 0,
-    scoreQueue: {},
+    scoreQueue: null,
     scoreQueueManualReview: 0,
     jwtBlacklistSize: 0,
     lastBalanceAlert: null,
@@ -63,13 +63,14 @@ export async function GET(req: NextRequest) {
     result.pendingJobs = mintPending ?? 0;
 
     // 4. score_nft_queue 状态分布
-    const { data: scoreRows } = await supabaseAdmin
+    const { data: scoreRows, error: scoreQueueError } = await supabaseAdmin
       .from('score_nft_queue')
       .select('status');
     const dist: Record<string, number> = {};
     for (const r of scoreRows ?? []) {
       dist[r.status] = (dist[r.status] ?? 0) + 1;
     }
+    if (!scoreQueueError && scoreRows) result.scoreQueue = dist;
     const { count: scoreManualReview } = await supabaseAdmin
       .from('score_nft_queue')
       .select('id', { count: 'exact', head: true })

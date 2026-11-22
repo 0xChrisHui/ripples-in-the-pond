@@ -107,6 +107,7 @@ export interface MyScoresResponse {
     seq: number;
     /** 音符数量（= events.length，前端方便用） */
     eventCount: number;
+    packWanted?: boolean;
     createdAt: string;
     expiresAt: string;
   }[];

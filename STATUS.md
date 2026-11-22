@@ -6,6 +6,16 @@
 
 ## 当前阶段
 
+**上次完成（P26，2026-11-22）**  恢复本机回环、Git Bash、隔离预览、PostgreSQL、开发链及测试登录。实际验收开包队列轮转、铸造转移对账、真实开包合约、OP 收藏、素材重试及浏览器专项。42 项有本地实现，本轮新增关闭 12 项，累计 37 项关闭、5 项待人工补验。全量本地校验退出 1，只有两处既有目录超限，H7 本地快照及 152 项合约测试通过。[收尾实测](playbook/phase-26/02-verification.md#2026-11-22-收尾实测)
+
+**生产发布（P26，2026-11-22）**  065–069 已依序应用到生产，函数、权限和 H7 回读通过。已准备从远端 `main` 建立的独立发布副本。[生产发布记录](playbook/phase-26/02-verification.md#2026-11-22-生产发布)
+
+**下一步（P26）**  推送已复验的 P26 发布副本并核对官网。R07 待真实扩展拒签及批准，R05、R10、R28、R30 待手机真机。[人工入口](playbook/phase-26/02-verification.md#人工验收入口)
+
+**前序浏览器验收（P26，2026-11-21）**  隔离 Edge 验证核心交互。模拟钱包完成本机 Anvil 的 ETH 自付，隔离库订单及归档读回成功。开包模拟通过。全量校验因两处既有目录超限及 H7 生产回读待验退出 1。[浏览器验收证据](playbook/phase-26/02-verification.md#2026-11-21-浏览器与钱包隔离验收)
+
+**前序验收（P26，2026-11-21）**  R03 安全升级通过本地验收。065–069 在独立 PostgreSQL 中顺序应用并通过专项。068 的已开始上传撤销问题已修复并复验。[隔离库验收](playbook/phase-26/02-verification.md#2026-11-21-postgresql-隔离验收)
+
 **上次完成（当前）**：2026-11-14 三项 Vercel 轻量节省已上线main，功能提交 `cfe0422`，Vercel生产部署 `dpl_EDq1zxaTAeYDah5bamncGr8rzoVW` Ready且GitHub检查成功：制作页10/20/30秒退避且避免在途刷新重叠，资产包查询去重/隐藏暂停/切目标隔离；公开目录五分钟CDN缓存，完成海报一天共享缓存、处理中/失败private,no-store；Score/Echo无播放意图不取音频，首次点击保留AudioContext手势授权及永久资源校验。16专项、旧P14播放器/P15-I/制作轮询通过；完整verify仅self-mint9/types10两处旧超限，类型/Lint/全部业务Gate/686词条/build/Forge152通过。本地和官网桌面/390手机四组浏览点击前均零音频请求，播放/暂停/恢复通过，无页面异常；官网目录与海报读回CDN HIT，海报PNG正确。证据及截图 `reviews/evidence/vercel-light-savings/production/`。
 
 **P26 小问题维修（2026-11-14，已立项，待开修）**：承接全仓 review 的 R01–R42；总览 `playbook/phase-26/00-overview.md`，维修清单 `01-review-backlog.md`，持久审核报告 `reviews/2026-11-14-full-code-review.md`。

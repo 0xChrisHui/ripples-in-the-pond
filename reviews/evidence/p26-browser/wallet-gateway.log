@@ -1,0 +1,6 @@
+通过 R17：真实键盘 Tab 和 Shift+Tab 环绕、Escape 关闭并恢复触发按钮焦点。
+通过 R18：链上零余额时按钮不可用，Anvil 补余额后从同一弹窗重新估算并启用。
+通过 ETH 自付拒签与重试：模拟钱包返回 4001，登记发送标记清除，重试保留原订单。
+通过订单提交到确认：模拟 EIP-1193 钱包转发 Anvil 真交易，收据成功，详情 API、弹窗与归档均显示成功。
+{"chainId":11155111,"contract":"0x5fbdb2315678afecb367f032d93f642f64180aa3","txHash":"0xfd49fb7b9a0a10608a4848078d63532bdcddd8511fd7e66fb4d4279f7dbc5ce2","orderId":"0xdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc","status":"success"}
+WALLET_GATEWAY_EXIT=0

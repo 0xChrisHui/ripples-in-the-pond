@@ -22,14 +22,20 @@ export function packRoute(target: PackTarget): string {
 
 /** /score 页的资产包入口：链上 opened 为真值；只有当前持有人看到"开通"按钮。 */
 export default function ScorePackPanel({ target }: { target: PackTarget }) {
+  const pack = useScorePack(target);
+  return <ScorePackControls target={target} pack={pack} />;
+}
+
+export function ScorePackControls({ target, pack }: { target: PackTarget; pack: ReturnType<typeof useScorePack> }) {
   const t = useTranslations('scorePack');
-  const { status, busy, error, isHolder, isEth, open } = useScorePack(target);
+  const { status, busy, error, isHolder, isEth, open } = pack;
   if (!status?.enabled) return null;
 
   const order = status.order;
   const progress = order && order.status in STATUS_KEY
     ? t(STATUS_KEY[order.status as keyof typeof STATUS_KEY]) : null;
   const errorKey = error === 'rejected' || error === 'needWallet' ? error : null;
+  const canContinue = isEth && isHolder && order?.status === 'awaiting_wallet' && !order.txHash;
 
   return (
     <section className="score-pack" data-pond-ui="true" aria-labelledby="score-pack-title">
@@ -45,6 +51,11 @@ export default function ScorePackPanel({ target }: { target: PackTarget }) {
         ) : progress ? (
           <>
             <span className="score-pack__state" role="status">{progress}</span>
+            {canContinue && (
+              <button className="score-pack__button" type="button" disabled={busy} onClick={() => void open()}>
+                {busy ? t('opening') : t('open')}
+              </button>
+            )}
             <Link className="score-pack__link" href={packRoute(target)}>{t('preview')} →</Link>
           </>
         ) : isHolder ? (

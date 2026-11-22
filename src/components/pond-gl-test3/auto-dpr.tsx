@@ -6,7 +6,6 @@ import { useEffect, useRef } from 'react';
 interface DprState {
   frames: number;
   winStart: number;
-  last: number;
   low: number;
   high: number;
   dpr: number;
@@ -16,7 +15,7 @@ interface DprState {
 const clampDpr = (value: number) => Math.min(2, Math.max(1, value));
 
 function createDprState(dpr: number): DprState {
-  return { frames: 0, winStart: 0, last: 0, low: 0, high: 0, dpr, maxDpr: dpr };
+  return { frames: 0, winStart: 0, low: 0, high: 0, dpr, maxDpr: dpr };
 }
 
 function resetDprState(state: DprState, dpr: number): void {
@@ -38,21 +37,22 @@ export default function AutoDpr({ onPerformanceChange }: { onPerformanceChange?:
       onPerformanceChange?.(false);
     };
     const canvas = gl.domElement;
+    const resetWindow = () => { state.winStart = state.frames = state.low = state.high = 0; };
+    document.addEventListener('visibilitychange', resetWindow);
     canvas.addEventListener('webglcontextrestored', restoreBaseline, false);
     return () => {
       canvas.removeEventListener('webglcontextrestored', restoreBaseline, false);
+      document.removeEventListener('visibilitychange', resetWindow);
       resetDprState(state, baselineDpr);
       setDpr(baselineDpr);
     };
   }, [gl, onPerformanceChange, setDpr]);
 
   useFrame(() => {
+    if (document.hidden) return;
     const now = performance.now();
     const state = stateRef.current;
-    if (state.winStart === 0) { state.winStart = now; state.last = now; return; }
-    const dt = now - state.last;
-    state.last = now;
-    if (dt > 100) { state.winStart = now; state.frames = 0; return; }
+    if (state.winStart === 0) { state.winStart = now; return; }
     state.frames++;
     if (now - state.winStart < 1000) return;
     const fps = (state.frames * 1000) / (now - state.winStart);

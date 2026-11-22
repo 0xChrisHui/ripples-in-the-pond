@@ -3,7 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import { getAddress, type Address } from 'viem';
 import {
-  getScoreById,
+  getScoreByTokenId,
   type ScoreFailedData,
   type ScorePageData,
   type ScoreReadyData,
@@ -126,7 +126,7 @@ export const getMultichainScore = cache(async (
   }
 
   if (chainId === 10 || chainId === 11155420) {
-    const score = await getScoreById(String(tokenId));
+    const score = await getScoreByTokenId(tokenId, { chainId, contract });
     if (!score || score.state !== 'ready') return null;
     return { ...score, id: buildAssetId(chainId, contract, tokenId), chainId, contractAddress: contract };
   }

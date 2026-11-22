@@ -1,29 +1,39 @@
-import { useEffect, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 
 export function useMintDialogFocus(
   dialogRef: RefObject<HTMLElement | null>,
   closeRef: RefObject<() => void>,
   busyRef: RefObject<boolean>,
+  visible: boolean,
 ): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!visible || !dialog) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
+    dialog.focus();
+    const onFocus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !dialog.contains(event.target)) dialog.focus();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busyRef.current) closeRef.current();
-      if (event.key !== 'Tab' || !dialogRef.current) return;
-      const items = [...dialogRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )];
+      if (event.key !== 'Tab') return;
+      const items = [...dialog.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex]',
+      )].filter(item => item.tabIndex >= 0 && !item.matches(':disabled') && item.getClientRects().length > 0);
       const first = items[0];
       const last = items[items.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault(); first.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault(); last.focus();
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      if (index < 0 || (event.shiftKey ? index === 0 : index === items.length - 1)) {
+        event.preventDefault();
+        ((event.shiftKey ? last : first) ?? dialog).focus();
       }
     };
+    document.addEventListener('focusin', onFocus);
     document.addEventListener('keydown', onKeyDown);
-    return () => { document.removeEventListener('keydown', onKeyDown); previous?.focus(); };
-  }, [busyRef, closeRef, dialogRef]);
+    return () => {
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('keydown', onKeyDown);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [busyRef, closeRef, dialogRef, visible]);
 }

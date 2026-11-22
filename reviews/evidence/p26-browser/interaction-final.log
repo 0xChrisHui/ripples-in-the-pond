@@ -1,0 +1,14 @@
+通过 R42 Echo 原型异步复制与拒绝回退
+数据库曲目数 30 DOM 身份数 30
+通过 R08 曲目不足时 DOM 只对应真实测试曲目
+node : 失败 R29 Lens 音乐球的辅助技术 click 与原生 Enter 激活 页面等待超时：new URLSearchParams(location.search).get('track')
+所在位置 行:6 字符: 1
++ node scripts/p26/browser/interaction.mjs *> reviews/evidence/p26-brow ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (失败 R29 Lens 音乐球...h).get('track'):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[]
+失败 R28 移动触摸拖动超过阈值后不激活音乐球 页面等待超时：new URLSearchParams(location.search).get('track')
+[]
+INTERACTION_EXIT=1

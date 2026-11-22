@@ -2,20 +2,22 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { connectCdp } from '../../p15/browser/runtime-cdp.mjs';
 
-const cdpBase = 'http://127.0.0.1:9335';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** 复用同一端口和 profile；只清理本次自己启动的浏览器。 */
-export async function openTracksBrowser(origin) {
+export async function openTracksBrowser(origin, { port = 9335, flags = [], startupMs = 4_000 } = {}) {
+  const cdpBase = `http://127.0.0.1:${port}`;
   let browser;
   try {
     try { await fetch(`${cdpBase}/json/version`, { signal: AbortSignal.timeout(1500) }); } catch {
       browser = spawn('C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', [
         '--headless=new', '--hide-scrollbars', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-        '--remote-debugging-port=9335', `--user-data-dir=${join(process.cwd(), '.next/tracks-browser-profile')}`, 'about:blank',
+        `--remote-debugging-port=${port}`, `--user-data-dir=${join(process.cwd(), '.next/tracks-browser-profile')}`,
+        ...flags, 'about:blank',
       ], { stdio: 'ignore', windowsHide: true });
-      for (let i = 0; i < 40; i++) {
-        try { if ((await fetch(`${cdpBase}/json/version`)).ok) break; } catch {}
+      const deadline = Date.now() + startupMs;
+      while (Date.now() < deadline) {
+        try { if ((await fetch(`${cdpBase}/json/version`, { signal: AbortSignal.timeout(1500) })).ok) break; } catch {}
         await sleep(100);
       }
     }
