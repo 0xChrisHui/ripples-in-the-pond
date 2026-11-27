@@ -24,6 +24,8 @@ type Props = {
   allowBusyAction?: boolean;
   loadingActionLabel?: string;
   compact?: boolean;
+  /** 唱片中央叠一个播放/加载/重试图标，让“点这里”一眼可见。 */
+  playCue?: boolean;
 };
 
 // 各状态的动作与说明文案在词典 record.state.<state>
@@ -42,6 +44,7 @@ export default function RecordAnchor({
   allowBusyAction = false,
   loadingActionLabel,
   compact = false,
+  playCue = false,
 }: Props) {
   const t = useTranslations('record');
   const statusId = useId();
@@ -81,6 +84,15 @@ export default function RecordAnchor({
         <span className="record-anchor__eclipse" aria-hidden="true">
           {eclipseVisual}
         </span>
+        {playCue && !isPlaying && (
+          <span className="record-anchor__cue" data-cue={state} aria-hidden="true">
+            {isBusy ? <span className="record-anchor__cue-spinner" /> : (
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                <path d={state === 'error' ? 'M12 5V2L7 6.5 12 11V8a5 5 0 1 1-5 5H5a7 7 0 1 0 7-8z' : 'M8 4.5v15l12-7.5z'} />
+              </svg>
+            )}
+          </span>
+        )}
       </button>
 
       <div className={compact ? 'p11-visually-hidden' : 'record-anchor__caption'} id={statusId} aria-live="polite">

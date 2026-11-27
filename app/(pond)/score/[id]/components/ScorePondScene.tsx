@@ -23,6 +23,7 @@ import { getOriginalTrack, getMusicCatalog } from '@/src/lib/music-catalog/asset
 import PondRouteLink from '@/src/components/pond-shell/PondRouteLink';
 import ScoreArchive from './ScoreArchive';
 import ScoreRecordAnchor from './ScoreRecordAnchor';
+import ScorePlaybackDock from './hero/ScorePlaybackDock';
 import ShareActions from './ShareActions';
 import { useScorePondSim } from './use-score-pond-sim';
 import { useScoreHolder } from './use-score-holder';
@@ -172,6 +173,7 @@ export default function ScorePondScene({ score, network }: Props) {
         {original && <PondRouteLink className="score-hero__create" href={`/lens?track=${original.displayNumber}`}>{t('createFromTrack')}</PondRouteLink>}
         </div>
       </section>
+      <ScorePlaybackDock playback={playback} />
       <ScoreArchive score={score} holder={holder}>{packTarget && <ScorePackPanel target={packTarget} />}</ScoreArchive>
     </main>
   );

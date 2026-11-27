@@ -31,7 +31,22 @@
 .score-record-anchor__toggle { display: grid; place-items: center; flex: 0 0 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--p11-bone); color: #0c0b09; cursor: pointer; transition: background 160ms ease, transform 160ms ease; }
 .score-record-anchor__toggle:active { transform: scale(.94); }
 .score-record-anchor__progress { --seek-line-size: 3px; --seek-track: var(--p11-line-strong); --seek-fill: var(--p11-brass-strong); flex: 1; min-width: 30px; height: 44px; }
-.score-record-anchor__hint { min-height: 20px; margin: 0; font: 13px/1.5 var(--p11-font-body); color: var(--p11-muted); text-align: center; text-shadow: 0 1px 12px rgb(0 0 0 / 70%); }
+.score-record-anchor__hint { min-height: 22px; margin: 0; font: 500 14px/1.5 var(--p11-font-body); letter-spacing: .04em; color: var(--p11-bone); text-align: center; text-shadow: 0 1px 12px rgb(0 0 0 / 70%); }
+.score-record-anchor__hint[data-state="ready"] { color: var(--p11-brass-strong); }
+/* 唱片中央的播放提示：待播/暂停/播完是三角，准备中是转圈，出错是重试；播放中交给日食 */
+.score-pond-page__anchor .record-anchor__visual { -webkit-tap-highlight-color: transparent; }
+.score-pond-page__anchor .record-anchor__visual:active { transform: scale(.97); }
+.record-anchor__cue { position: absolute; z-index: 2; top: 50%; left: 50%; display: grid; place-items: center; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 1.5px solid color-mix(in srgb,var(--p11-brass-strong) 80%,transparent); border-radius: 50%; background: rgb(7 7 6 / 66%); backdrop-filter: blur(8px); color: var(--p11-bone); box-shadow: 0 6px 24px rgb(0 0 0 / 50%); pointer-events: none; }
+.record-anchor__cue svg { margin-left: 3px; }
+.record-anchor__cue[data-cue="error"] svg { margin-left: 0; }
+.record-anchor__cue[data-cue="idle"]::after,.record-anchor__cue[data-cue="paused"]::after { content: ''; position: absolute; inset: -2px; border: 1.5px solid var(--p11-brass-strong); border-radius: 50%; animation: record-cue-pulse 1.8s ease-out infinite; }
+.record-anchor__cue-spinner { width: 24px; height: 24px; border: 2px solid color-mix(in srgb,var(--p11-bone) 28%,transparent); border-top-color: var(--p11-bone); border-radius: 50%; animation: record-cue-spin .8s linear infinite; }
+@keyframes record-cue-pulse { from { transform: scale(1); opacity: .7; } to { transform: scale(1.55); opacity: 0; } }
+@keyframes record-cue-spin { to { transform: rotate(360deg); } }
+/* 吸底播放条：首屏播放条离开视口后出现，贴着安全区，不挡档案正文 */
+.score-playback-dock { position: fixed; z-index: 60; left: 50%; bottom: max(12px,env(safe-area-inset-bottom)); width: min(calc(100vw - 24px),460px); transform: translateX(-50%); transition: transform 220ms ease, opacity 220ms ease, visibility 0s; }
+.score-playback-dock[data-docked="false"] { transform: translate(-50%,24px); opacity: 0; visibility: hidden; pointer-events: none; transition: transform 220ms ease, opacity 220ms ease, visibility 0s 220ms; }
+.score-playback-dock .score-record-anchor__bar { background: rgb(7 7 6 / 86%); }
 /* 操作区：分享、下载海报、去弹一段——三颗同族胶囊 */
 .score-hero__actions { position: relative; z-index: 42; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; max-width: 100%; margin-top: 4px; }
 .score-share-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; max-width: 100%; z-index: 42; }

@@ -1,5 +1,5 @@
 /* 作品信息区：顶部与水面柔和过渡；摘要四项做成方块卡片；完整凭证收在可展开卡片里。 */
-.score-archive { position: relative; z-index: 50; display: grid; justify-items: center; gap: 40px; padding: 8px var(--p11-page-inset) 72px; background: linear-gradient(rgb(7 7 6 / 80%),rgb(7 7 6 / 95%) 420px,rgb(7 7 6 / 96%)); color: var(--p11-bone); }
+.score-archive { position: relative; z-index: 50; display: grid; justify-items: center; gap: 40px; padding: 8px var(--p11-page-inset) calc(72px + 76px + env(safe-area-inset-bottom)); background: linear-gradient(rgb(7 7 6 / 80%),rgb(7 7 6 / 95%) 420px,rgb(7 7 6 / 96%)); color: var(--p11-bone); }
 .score-archive::before { content: ''; position: absolute; left: 0; right: 0; top: -72px; height: 72px; background: linear-gradient(transparent,rgb(7 7 6 / 80%)); pointer-events: none; }
 .score-work-summary,.score-archive__intro,.score-archive__details,.score-archive > .score-pack { width: min(100%,var(--p11-ledger-max)); }
 .score-work-summary h2,.score-archive__intro h2 { display: flex; align-items: center; gap: 16px; margin: 0 0 16px; font: 300 clamp(1.5rem,3vw,1.875rem)/1.2 var(--p11-font-display); letter-spacing: .03em; }
