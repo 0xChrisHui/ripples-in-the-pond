@@ -5,6 +5,7 @@ import type { Track, TracksListResponse } from '@/src/types/tracks';
 import LoadingState from '@/src/components/common/LoadingState';
 import { useAuth } from '@/src/hooks/useAuth';
 import { fetchMyNFTs } from '@/src/data/nfts-source';
+import { scheduleAudioPrewarm } from '@/src/features/home-pond/audio-prewarm';
 import { addCachedMintedId, getCachedMintedIds, setCachedMintedIds } from '@/src/lib/nft-cache';
 import SphereCanvas from './SphereCanvas';
 import { GROUPS, type GroupId, getGroupTargetCount, getGroupTracks, limitTracksToTarget } from './sphere-config';
@@ -65,23 +66,7 @@ export default function Archipelago({ fullscreen = false, effects = DEFAULT_EFFE
   useEffect(() => {
     if (tracks.length === 0) return;
     const padded = limitTracksToTarget(getGroupTracks(currentGroupId, tracks), getGroupTargetCount(currentGroupId));
-    let cancelled = false;
-    const queue = padded.filter((t) => t.audio_url);
-    const workers = Array.from({ length: 6 }, async () => {
-      while (queue.length > 0 && !cancelled) {
-        const t = queue.shift();
-        if (!t?.audio_url) continue;
-        try {
-          await fetch(t.audio_url, { headers: { Range: 'bytes=0-307199' } });
-        } catch {
-          // 预热失败不影响主流程。
-        }
-      }
-    });
-    void Promise.all(workers);
-    return () => {
-      cancelled = true;
-    };
+    return scheduleAudioPrewarm(padded);
   }, [tracks, currentGroupId]);
 
   useEffect(() => {

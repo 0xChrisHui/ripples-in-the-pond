@@ -12,12 +12,16 @@ function unique(values: readonly string[]): string[] {
 export function getTrackAudioSources(track: Track): string[] {
   const canonical = arweaveGatewayUrls(track.arweave_url);
   const local = originalStreamSource(track.id, track.arweave_url);
-  const accelerated = track.audio_url === local ? local : undefined;
   const advertised = Array.isArray(track.audio_gateway_urls)
     ? track.audio_gateway_urls.filter((url) => canonical.includes(url))
     : [];
-  const permanent = advertised.length > 0 ? advertised : canonical;
-  return unique([...(accelerated ? [accelerated] : []), ...permanent, track.audio_url]);
+  const preferred = advertised.length > 0 ? advertised : canonical;
+  const first = preferred[0];
+  // 旧缓存可能把大陆连接失败的网关放在第一位，甚至只保留这一家。
+  const permanent = first && new URL(first).hostname === 'arweave.net'
+    ? [...preferred.filter(url => url !== first), ...canonical]
+    : preferred;
+  return unique(local ? [local, ...permanent] : [...permanent, track.audio_url]);
 }
 
 /** 仅预载，不调用play；播放时保留同一元素和已缓冲的数据。 */

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Simulation } from 'd3-force';
 import { usePlayer } from '@/src/components/player/PlayerProvider';
+import { scheduleAudioPrewarm } from '@/src/features/home-pond/audio-prewarm';
 import {
   GROUPS,
   getGroupTracks,
@@ -170,21 +171,11 @@ export function useGlSim(active: boolean): GlSim {
     };
   }, [active, nodes]);
 
-  // J4 — 音频预热：当前组曲目各拉前 300KB（6 worker 并发），点播放更跟手（移植 Archipelago）。
+  // 空闲时预热当前组的少量同源音频；点播时释放预取带宽。
   useEffect(() => {
     if (!active || tracks.length === 0) return;
     const padded = limitTracksToTarget(getGroupTracks(groupId, tracks), getGroupTargetCount(groupId));
-    let cancelled = false;
-    const queue = padded.filter((t) => t.audio_url);
-    const workers = Array.from({ length: 6 }, async () => {
-      while (queue.length > 0 && !cancelled) {
-        const t = queue.shift();
-        if (!t?.audio_url) continue;
-        try { await fetch(t.audio_url, { headers: { Range: 'bytes=0-307199' } }); } catch { /* 预热失败不影响主流程 */ }
-      }
-    });
-    void Promise.all(workers);
-    return () => { cancelled = true; };
+    return scheduleAudioPrewarm(padded);
   }, [active, tracks, groupId]);
 
   return {

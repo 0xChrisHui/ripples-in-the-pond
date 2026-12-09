@@ -1,6 +1,8 @@
 'use client';
 
 import type { Track } from '@/src/types/tracks';
+import { subscribePlaybackFocus } from '@/src/components/player/playback-focus';
+import { getTrackAudioSources } from '@/src/components/player/track-audio';
 
 const PREWARM_LIMIT = 4;
 const RANGE_END = 307_199;
@@ -42,11 +44,23 @@ export async function prewarmAudioUrls(
   return completed;
 }
 
-/** idle 后最多预热四个去重 URL；隐藏、离页或切组都会 AbortController 真取消。 */
+/** 空闲时最多预热四首同源音频；点播、隐藏或清理时取消剩余请求。 */
 export function scheduleAudioPrewarm(tracks: readonly Track[]): () => void {
   const controller = new AbortController();
   const idleWindow = window as IdleWindow;
-  const urls = [...new Set(tracks.map((track) => track.audio_url).filter(Boolean))].slice(0, PREWARM_LIMIT);
+  const origin = window.location.origin;
+  const urls = new Set<string>();
+  for (const track of tracks) {
+    const source = getTrackAudioSources(track)[0];
+    if (!source) continue;
+    try {
+      const url = new URL(source, origin);
+      if (url.origin === origin) urls.add(url.href);
+    } catch {
+      continue;
+    }
+    if (urls.size === PREWARM_LIMIT) break;
+  }
   let idleId: number | null = null;
   let timerId: number | null = null;
   let started = false;
@@ -54,21 +68,22 @@ export function scheduleAudioPrewarm(tracks: readonly Track[]): () => void {
 
   const cancel = () => {
     controller.abort();
+    unsubscribe();
     if (idleId != null) idleWindow.cancelIdleCallback?.(idleId);
     if (timerId != null) window.clearTimeout(timerId);
     document.removeEventListener('visibilitychange', onVisibility);
   };
   const start = () => {
-    if (started || controller.signal.aborted || document.hidden || saveData || urls.length === 0) return;
+    if (started || controller.signal.aborted || document.hidden) return;
     started = true;
-    void prewarmAudioUrls(urls, controller.signal).catch((error: unknown) => {
+    void prewarmAudioUrls([...urls], controller.signal).catch((error: unknown) => {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         console.debug('[home-audio] 低优先预热未完成：', error);
       }
-    });
+    }).finally(cancel);
   };
   const schedule = () => {
-    if (saveData || controller.signal.aborted || document.hidden) return;
+    if (saveData || urls.size === 0 || controller.signal.aborted || document.hidden) return;
     if (idleWindow.requestIdleCallback) {
       idleId = idleWindow.requestIdleCallback(start, { timeout: 2500 });
     } else {
@@ -80,6 +95,7 @@ export function scheduleAudioPrewarm(tracks: readonly Track[]): () => void {
     else schedule();
   }
 
+  const unsubscribe = subscribePlaybackFocus(controller, cancel);
   document.addEventListener('visibilitychange', onVisibility);
   schedule();
   return cancel;
