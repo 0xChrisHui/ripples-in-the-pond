@@ -36,7 +36,9 @@ export function verifyResponse(
   }
 }
 
-export async function readBounded(response: Response, maxBytes: number): Promise<ArrayBuffer> {
+export async function readBounded(
+  response: Response, maxBytes: number, onChunk?: () => void,
+): Promise<ArrayBuffer> {
   const reader = response.body?.getReader();
   if (!reader) {
     const bytes = await response.arrayBuffer();
@@ -54,6 +56,7 @@ export async function readBounded(response: Response, maxBytes: number): Promise
       throw new AttemptError('too-large');
     }
     chunks.push(value);
+    if (value.byteLength > 0) onChunk?.();
   }
   const combined = new Uint8Array(length);
   let offset = 0;

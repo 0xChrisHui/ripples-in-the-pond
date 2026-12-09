@@ -7,6 +7,8 @@ import {
   type PermanentMediaResult,
 } from '../types';
 
+export type TransferEvent = 'headers' | 'chunk' | 'complete';
+
 export function abortError(): PermanentMediaError {
   return new PermanentMediaError('aborted', '永久资源请求已取消');
 }
@@ -53,6 +55,7 @@ export async function attemptCandidate(
   timeoutMs: number,
   expected: string | undefined,
   branchSignal: AbortSignal | undefined,
+  onTransfer?: (event: TransferEvent) => void,
 ): Promise<PermanentMediaResult> {
   return withDeadline(async (signal) => {
     let response: Response;
@@ -65,7 +68,9 @@ export async function attemptCandidate(
     if (!response.ok) throw new AttemptError('http', response.status);
     const contentType = response.headers.get('content-type');
     verifyResponse(options, response, maxBytes);
-    const bytes = await readBounded(response, maxBytes);
+    onTransfer?.('headers');
+    const bytes = await readBounded(response, maxBytes, onTransfer && (() => onTransfer('chunk')));
+    onTransfer?.('complete');
     if (expected && await sha256Hex(bytes) !== expected) throw new AttemptError('hash-mismatch');
     return {
       bytes, contentType, source: candidate.source,

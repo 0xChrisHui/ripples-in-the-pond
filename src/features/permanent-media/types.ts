@@ -54,6 +54,7 @@ export type PermanentMediaOptions = Readonly<{
   retryDelayMs?: number;
   health?: PermanentMediaHealthContract;
   mirrorFallbackDelayMs?: number;
+  mirrorStallTimeoutMs?: number;
   mirrorTimeoutMs?: number;
 }>;
 

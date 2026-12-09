@@ -1,6 +1,6 @@
 import { permanentMediaCandidates } from './candidates';
 import { clearLegacyMirrorHealthState, sharedPermanentMediaHealth } from './health';
-import { abortError, attemptCandidate, classifyNetwork } from './race/attempt';
+import { abortError, attemptCandidate, classifyNetwork, type TransferEvent } from './race/attempt';
 import { AttemptError } from './response-validation';
 import { readVerifiedCache, writeVerifiedCache } from './verified-cache';
 import {
@@ -14,6 +14,7 @@ import {
 const DEFAULT_TIMEOUT_MS = 5_000;
 const DEFAULT_MIRROR_TIMEOUT_MS = 10_000;
 const DEFAULT_MIRROR_FALLBACK_DELAY_MS = 1_200;
+const DEFAULT_MIRROR_STALL_TIMEOUT_MS = 4_000;
 const DEFAULT_ROUNDS = 2;
 const DEFAULT_RETRY_DELAY_MS = 300;
 const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
@@ -106,11 +107,13 @@ async function resolveWithMirrorRace(
   let startGateway!: () => void;
   let rejectGateway!: (error: unknown) => void;
   let gatewayStarted = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
   const gatewayStart = new Promise<void>((resolve, reject) => {
     rejectGateway = reject;
     startGateway = () => {
       if (gatewayStarted) return;
       gatewayStarted = true;
+      clearTimeout(fallbackTimer);
       performance.mark('p15:ar-fallback-started');
       resolve();
     };
@@ -121,8 +124,15 @@ async function resolveWithMirrorRace(
     rejectGateway(abortError());
   };
   options.signal?.addEventListener('abort', onAbort, { once: true });
-  const hedge = setTimeout(startGateway,
+  fallbackTimer = setTimeout(startGateway,
     Math.max(1, options.mirrorFallbackDelayMs ?? DEFAULT_MIRROR_FALLBACK_DELAY_MS));
+  const stallTimeoutMs = Math.max(1, options.mirrorStallTimeoutMs ?? DEFAULT_MIRROR_STALL_TIMEOUT_MS);
+  const onMirrorTransfer = (event: TransferEvent) => {
+    if (gatewayStarted || mirrorController.signal.aborted) return;
+    clearTimeout(fallbackTimer);
+    // 响应头到达后按正文进度重计时，正文收完后只保留原有总超时。
+    if (event !== 'complete') fallbackTimer = setTimeout(startGateway, stallTimeoutMs);
+  };
   const gatewayPromise = gatewayStart.then(() => resolveGateways(
     candidates.filter((candidate) => candidate.source !== 'mirror'),
     options, maxBytes, expected, gatewayController.signal, log,
@@ -135,7 +145,7 @@ async function resolveWithMirrorRace(
     try {
       const result = await attemptCandidate(mirror, options, maxBytes,
         Math.max(1, options.mirrorTimeoutMs ?? DEFAULT_MIRROR_TIMEOUT_MS),
-        expected, mirrorController.signal);
+        expected, mirrorController.signal, onMirrorTransfer);
       health.recordSuccess(mirror.healthKey);
       return result;
     } catch (error) {
@@ -161,7 +171,7 @@ async function resolveWithMirrorRace(
       'unavailable', `永久资源暂时不可用（${log.messages.join('；') || '候选处于冷却中'}）`, log.failures,
     );
   } finally {
-    clearTimeout(hedge);
+    clearTimeout(fallbackTimer);
     options.signal?.removeEventListener('abort', onAbort);
   }
 }
