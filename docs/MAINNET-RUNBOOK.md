@@ -475,6 +475,41 @@ sounds 身份随 HTML/RSC 内嵌；浏览器只下载底曲与事件用到的音
 token-scoped 签名恢复层；原始 `animation_url` 不可修改，UI 必须同时保留原始档案和恢复说明。
 
 
+### 11.1 发行后同步 Blob 镜像
+
+Score 或 Echo 发行成功后，在已配置项目只读数据库连接的工作目录运行：
+
+```powershell
+node --import tsx scripts/p27/mirror-sync.ts --report .p27-mirror-dry-run.json
+```
+
+默认检查音频与封面，`--include-json` 可同时检查 JSON 清单。报告列出缺口的 txid、作品引用和已知字节数，大小未知的对象单独计数。报告路径须是新文件。默认检查生产公开 Blob 源，`--blob-base` 或 `MEDIA_BLOB_ORIGIN` 可指定目标。每次 HEAD 使用新的随机查询参数，避免边缘缓存的旧 404 把已有对象误判为缺口。
+
+确认缺口清单并获得写入授权后，在已关联正确 Vercel 项目的目录，把目标 Blob 的 `BLOB_STORE_ID` 和短期 `VERCEL_OIDC_TOKEN` 拉到临时文件。项目的 Development 环境须能访问目标存储。也支持目标存储的 `BLOB_READ_WRITE_TOKEN`。凭据文件用后立即删除，避免打印或提交其内容。[Vercel OIDC](https://vercel.com/docs/oidc)
+
+```powershell
+$blobEnvFile = Join-Path ([System.IO.Path]::GetTempPath()) ("pond-blob-" + [guid]::NewGuid() + ".env")
+$blobKeys = @("BLOB_STORE_ID", "VERCEL_OIDC_TOKEN", "BLOB_READ_WRITE_TOKEN")
+$previousBlobEnv = @{}
+foreach ($key in $blobKeys) { $previousBlobEnv[$key] = [Environment]::GetEnvironmentVariable($key) }
+try {
+  vercel env pull $blobEnvFile
+  if ($LASTEXITCODE -ne 0) { throw "拉取 Vercel 凭据失败" }
+  # 只导入 Blob 凭据，保留 .env.local 的生产库配置。
+  foreach ($line in Get-Content -LiteralPath $blobEnvFile) {
+    if ($line -match '^(BLOB_STORE_ID|VERCEL_OIDC_TOKEN|BLOB_READ_WRITE_TOKEN)=(.*)$') {
+      [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"').Trim("'"))
+    }
+  }
+  node --import tsx scripts/p27/mirror-sync.ts --apply --report .p27-mirror-apply.json
+} finally {
+  foreach ($key in $blobKeys) { [Environment]::SetEnvironmentVariable($key, $previousBlobEnv[$key]) }
+  if (Test-Path -LiteralPath $blobEnvFile) { Remove-Item -LiteralPath $blobEnvFile -Force }
+}
+```
+
+若 dry-run 使用了 `--blob-base` 或 `--include-json`，执行时带上相同参数。退出码 0 表示已齐全或所有补传成功，1 表示发现缺口或检查、上传、回读失败。按报告中的阶段排查凭据、网络、文件格式或登记值。若报告显示已上传但回读失败，等缓存更新后在公开 Blob 和官网分别用新随机参数重新核对 HTTP 200、MIME、长度和登记 SHA-256。上传超时也先重新检查对象是否已存在，再决定是否重跑。脚本跳过已有对象，重跑 dry-run 只能确认存在性。
+
 ## P25 香港节点运维（尚未启用）
 
 部署、证书续期、密钥轮换、缓存检查、扩缩容与回滚见 `ops/hk-edge/README.md`，当前进度见 `playbook/phase-25/02-execution-log.md`。

@@ -4,20 +4,29 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
+type BlobMime = 'audio/mpeg' | 'image/svg+xml' | 'image/jpeg' | 'image/png' | 'application/json';
+
 export type BlobWriter = {
-  put(localPath: string, pathname: `media/${string}`, mime: 'audio/mpeg'): Promise<void>;
+  put(localPath: string, pathname: `media/${string}`, mime: BlobMime): Promise<void>;
 };
 
 export function buildPutArguments(
   prefix: string[], auth: string[], localPath: string,
-  pathname: `media/${string}`, mime: 'audio/mpeg',
+  pathname: `media/${string}`, mime: BlobMime,
 ): string[] {
   // Vercel CLI 的布尔参数出现即为 true；false 必须依赖官方默认值，不能传成下一个 argv。
   return [...prefix, 'blob', ...auth, 'put', localPath,
     '--pathname', pathname, '--access', 'public', '--content-type', mime, '--non-interactive'];
 }
 
-export function createVercelBlobWriter(): BlobWriter {
+export function redactBlobSecrets(message: string, secrets: readonly (string | undefined)[]): string {
+  for (const secret of secrets) {
+    if (secret) message = message.replaceAll(secret, '[redacted]');
+  }
+  return message;
+}
+
+export function createVercelBlobWriter(privateErrors = false): BlobWriter {
   return {
     async put(localPath, pathname, mime) {
       const windowsCli = process.env.APPDATA
@@ -30,17 +39,16 @@ export function createVercelBlobWriter(): BlobWriter {
       const auth = oidc && store
         ? ['--oidc-token', oidc, '--store-id', store]
         : rwToken ? ['--rw-token', rwToken] : [];
+      if (privateErrors && !auth.length) throw new Error('缺少 Vercel Blob 上传凭据');
       try {
         await execFileAsync(executable, buildPutArguments(
           prefix, auth, localPath, pathname, mime,
         ), { windowsHide: true, maxBuffer: 1024 * 1024, timeout: 120_000 });
       } catch (error) {
+        if (privateErrors) throw new Error('Vercel Blob CLI 上传失败，请检查凭据、目标存储和对象状态');
         const stderr = typeof error === 'object' && error && 'stderr' in error
           ? String(error.stderr) : 'unknown CLI failure';
-        let redacted = stderr;
-        for (const secret of [oidc, rwToken]) {
-          if (secret) redacted = redacted.replaceAll(secret, '[redacted]');
-        }
+        const redacted = redactBlobSecrets(stderr, [oidc, rwToken]);
         throw new Error(`Vercel Blob 上传失败：${redacted.slice(0, 1000)}`);
       }
     },
