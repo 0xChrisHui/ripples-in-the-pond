@@ -69,6 +69,11 @@ try {
   assert.equal(mediaHeaders['x-pond-client-ip'], undefined);
   assert.equal(mediaHeaders.cookie, undefined);
   assert.equal(mediaHeaders.authorization, undefined);
+  const mediaPath = '/media/' + 'a'.repeat(43);
+  const mediaSlices = s.calls.filter(call => call.url.split('?')[0] === mediaPath);
+  assert.ok(mediaSlices.length >= 3);
+  assert.ok(mediaSlices.every(call => call.url === `${mediaPath}?pond_slice=${call.headers.range}`),
+    '每个媒体回源分段必须有独立的 Vercel 缓存地址');
   assert.ok(s.calls.filter(call => call.url.startsWith('/tracks/No.1.mp3'))
     .every(call => call.url === '/tracks/No.1.mp3?v=' + 'a'.repeat(64)));
   writeFileSync(join(s.root, 'upstream.failed'), 'offline');

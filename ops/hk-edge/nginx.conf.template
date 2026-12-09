@@ -11,8 +11,15 @@ http {
     client_body_temp_path __CACHE_DIR__/body;
     proxy_temp_path __CACHE_DIR__/temp;
     proxy_cache_path __CACHE_DIR__/objects levels=1:2 keys_zone=pond:20m max_size=10g inactive=30d use_temp_path=off;
-    resolver 1.1.1.1 8.8.8.8 valid=60s ipv6=off;
+    resolver 183.60.83.19 183.60.82.98 1.1.1.1 8.8.8.8 valid=300s ipv6=off;
     resolver_timeout 5s;
+    sendfile on;
+    sendfile_max_chunk 512k;
+    tcp_nopush on;
+    tcp_nodelay on;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:20m;
+    ssl_session_timeout 1d;
     limit_conn_zone $binary_remote_addr zone=pond_connections:10m;
     limit_req_zone $binary_remote_addr zone=pond_dynamic:10m rate=20r/s;
     map $uri $pond_client_ip { default ""; ~^/api/ $remote_addr; }
@@ -29,14 +36,14 @@ http {
         return 308 https://pond-ripple.xyz$request_uri;
     }
     server {
-        listen 443 ssl default_server;
+        listen 443 ssl http2 default_server;
         server_name _;
         ssl_certificate __CERTIFICATE__;
         ssl_certificate_key __CERTIFICATE_KEY__;
         return 444;
     }
     server {
-        listen 443 ssl;
+        listen 443 ssl http2;
         server_name pond-ripple.xyz;
         ssl_certificate __CERTIFICATE__;
         ssl_certificate_key __CERTIFICATE_KEY__;
@@ -67,9 +74,10 @@ http {
             include __CONFIG_DIR__/audio.conf;
             proxy_set_header Cookie "";
             proxy_set_header Authorization "";
-            proxy_cache_key "$uri|$slice_range";
+            # Vercel 的外部改写缓存需要用查询参数区分同一对象的各段 Range。
+            proxy_cache_key "$uri|pond_slice=$slice_range";
             proxy_cache_valid 200 206 365d;
-            proxy_pass https://$pond_vercel_origin$uri;
+            proxy_pass https://$pond_vercel_origin$uri?pond_slice=$slice_range;
         }
         location / {
             include __CONFIG_DIR__/common.conf;
