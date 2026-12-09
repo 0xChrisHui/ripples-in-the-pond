@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import CoverImage from '@/src/components/cover/CoverImage';
 
 export type RecordAnchorState =
   | 'idle'
@@ -75,10 +76,9 @@ export default function RecordAnchor({
       >
         <span className="record-anchor__record" aria-hidden="true">
           <span className="record-anchor__grooves" />
-          <span
-            className="record-anchor__label"
-            style={{ backgroundImage: `url("${coverUrl}")` }}
-          />
+          <span className="record-anchor__label overflow-hidden">
+            <CoverImage url={coverUrl} />
+          </span>
           <span className="record-anchor__spindle" />
         </span>
         <span className="record-anchor__eclipse" aria-hidden="true">

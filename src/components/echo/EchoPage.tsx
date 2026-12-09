@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import CoverImage from '@/src/components/cover/CoverImage';
 import PondRouteLink from '../pond-shell/PondRouteLink';
 import type { EchoViewData } from '@/src/data/echo/types';
 import EchoPlayer from './EchoPlayer';
@@ -32,9 +33,9 @@ export default function EchoPage({ echo }: { echo: EchoViewData }) {
           </dl>
           {transferred && <p className="echo-transfer-note">{t('transferred')}</p>}
         </div>
-        <div className="echo-hero__art" role="img" aria-label={t('cover')}
-          style={{ backgroundImage: `url(${JSON.stringify(echo.imageUrl)})` }}>
+        <div className="echo-hero__art" role="img" aria-label={t('cover')}>
           <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+          <CoverImage url={echo.imageUrl} />
         </div>
       </section>
 
