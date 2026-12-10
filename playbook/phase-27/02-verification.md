@@ -130,3 +130,10 @@ node scripts/p27/probe.mjs --compare
 | Kunming | CHINA UNICOM Industrial Internet Backbone (9929) | `199.59.149.244` · 其他 | — | 115 / — / — / — / 120 | — | ECONNREFUSED |
 | Nanchang | China Mobile Communications (56045) | `202.160.128.16` · 其他 | — | 64 / — / — / — / 71 | — | ECONNREFUSED |
 | Beijing | Shenzhen Tencent Computer Systems Company (45090) | `108.160.162.102` · 其他 | — | 8 / — / — / — / 15000 | — | TCP 超时 |
+
+
+## 2026-12-10 用户真机验收
+
+- 用户在手机上验证：首页音乐球与 Score、Echo 播放在国内网络下流畅，卡顿消失。结果由用户口头确认，运营商、具体出声延迟与停顿次数未记录。
+- 上线内容：`efc0a8a`→`72e79fa` 首页选源与预取、`024f5d2`→`666efa7` 镜像传输中不抢跑、`8ab9d18` 封面同源、`aa564e4` 文档与香港模板同步、`bcda37a` Blob 同步脚本。
+- 遗留：腾讯云子账号密钥待禁用；香港 `resolver` 追加公共备用待在服务器上改；F2、F3 不做。
