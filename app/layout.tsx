@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Cormorant_Garamond, Azeret_Mono, Modak } from "next/font/google";
 import Providers from "@/src/components/Providers";
+import UmamiAnalytics from "@/src/components/common/UmamiAnalytics";
 import { POND_NIGHT_BACKGROUND } from "@/src/components/pond-gl-test3/presentation/pond-night";
 import { LANG_BOOT_SCRIPT } from "@/src/i18n/locale";
 import "./globals.css";
@@ -72,6 +73,7 @@ export default function RootLayout({
         className="antialiased"
       >
         <Providers externalWalletLoginEnabled={externalWalletLoginEnabled}>{children}</Providers>
+        <UmamiAnalytics />
       </body>
     </html>
   );
