@@ -9,9 +9,8 @@ import { requestPlaybackFocus, subscribePlaybackFocus } from './playback-focus';
 export interface PlayerLifecycle {
   onBeforePlay?: (track: Track) => void;
   onPlayStart?: (track: Track) => void;
-  onPlayEnd?: () => void;
+  onPlayEnd?: (positionSeconds: number) => void;
 }
-
 type RecordingPreview = { id: string; prepare?: () => Promise<boolean> };
 interface PlayerState {
   playing: boolean;
@@ -57,8 +56,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const notifyStart = useCallback((track: Track) => {
     listenersRef.current.forEach((l) => l.onPlayStart?.(track));
   }, []);
-  const notifyEnd = useCallback(() => {
-    listenersRef.current.forEach((l) => l.onPlayEnd?.());
+  const notifyEnd = useCallback((positionSeconds: number) => {
+    listenersRef.current.forEach((l) => l.onPlayEnd?.(positionSeconds));
   }, []);
 
   const getAudio = useCallback(() => {
@@ -80,7 +79,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           setStartedAt(0);
           if (lifecycleStartedRef.current) {
             lifecycleStartedRef.current = false;
-            notifyEnd();
+            notifyEnd(audio.currentTime);
           }
         }
       });
@@ -106,7 +105,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.pause();
     if (lifecycleStartedRef.current) {
       lifecycleStartedRef.current = false;
-      notifyEnd();
+      notifyEnd(audio.currentTime);
     }
 
     const sources = getTrackAudioSources(track);
@@ -159,6 +158,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     loadingRef.current = null;
     setPlaybackError(null);
     const audio = audioRef.current;
+    const positionSeconds = audio?.currentTime ?? 0;
     if (audio) {
       audio.pause();
       audio.currentTime = 0;
@@ -169,7 +169,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setStartedAt(0);
     if (lifecycleStartedRef.current) {
       lifecycleStartedRef.current = false;
-      notifyEnd();
+      notifyEnd(positionSeconds);
     }
   }, [notifyEnd]);
 

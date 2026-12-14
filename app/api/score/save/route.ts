@@ -9,14 +9,10 @@ import { isSoundKey } from '@/src/lib/sound-set';
 /**
  * POST /api/score/save
  * 用户演奏完成后上传草稿。必须登录。
- * - 资源上限：500 事件 / 60s / 100KB / 24h 内创作
+ * - 资源上限：100KB / 24h 内创作
  * - 同一 user+track 已有 draft → 旧的标记 expired，插入新的
  */
 
-const MAX_EVENTS = 500;
-const MAX_TIME_MS = 60_000;
-// 与录音器的 60 秒上限一致；窗口失焦导致 keyup 丢失时，收尾事件也必须能保存。
-const MAX_DURATION_MS = 60_000;
 const MAX_BODY_KB = 100;
 
 /** 验证单个 KeyEvent 的字段范围 */
@@ -28,10 +24,9 @@ function isValidEvent(e: unknown): e is KeyEvent {
     isSoundKey(ev.key) &&
     typeof ev.time === 'number' &&
     ev.time >= 0 &&
-    ev.time <= MAX_TIME_MS &&
     typeof ev.duration === 'number' &&
     ev.duration >= 0 &&
-    ev.duration <= MAX_DURATION_MS
+    ev.time + ev.duration <= Number.MAX_SAFE_INTEGER
   );
 }
 
@@ -74,12 +69,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '草稿已过期（超过 24 小时）' }, { status: 400 });
     }
 
-    // 5. 验证事件数量 + 每个事件的字段
+    // 5. 验证演奏内容和按键时间
     if (eventsData.length === 0) {
       return NextResponse.json({ error: '演奏数据不能为空' }, { status: 400 });
-    }
-    if (eventsData.length > MAX_EVENTS) {
-      return NextResponse.json({ error: `事件数超过 ${MAX_EVENTS} 上限` }, { status: 400 });
     }
     for (const event of eventsData) {
       if (!isValidEvent(event)) {

@@ -32,7 +32,7 @@ export interface Sound {
 export interface KeyEvent {
   /** 按的键（a-z、3-8 或 space） */
   key: string;
-  /** 距离录制开始的时间（毫秒） */
+  /** 相对于原曲开头的时间（毫秒） */
   time: number;
   /** 按键持续时间（毫秒） */
   duration: number;

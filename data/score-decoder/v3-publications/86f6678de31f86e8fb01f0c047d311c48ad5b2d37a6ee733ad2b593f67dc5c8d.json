@@ -1,0 +1,30 @@
+{
+  "schema": "ripples.decoder-publication.v1",
+  "sha256": "86f6678de31f86e8fb01f0c047d311c48ad5b2d37a6ee733ad2b593f67dc5c8d",
+  "bytes": 23990,
+  "mime": "text/html",
+  "state": "verified",
+  "arTxId": "UqXOXIwBF_EeTZO47lywxwMcpwVq-yVQBLN70904JEg",
+  "attemptedAt": "2026-12-14T15:02:55.185Z",
+  "uploadedAt": "2026-12-14T15:02:58.635Z",
+  "verifiedAt": "2026-12-14T15:05:02.223Z",
+  "lastError": null,
+  "gateways": [
+    {
+      "gateway": "https://ardrive.net",
+      "status": 200,
+      "bytes": 23990,
+      "sha256": "86f6678de31f86e8fb01f0c047d311c48ad5b2d37a6ee733ad2b593f67dc5c8d",
+      "mime": "text/html",
+      "ok": true
+    },
+    {
+      "gateway": "https://arweave.tokyo",
+      "status": 200,
+      "bytes": 23990,
+      "sha256": "86f6678de31f86e8fb01f0c047d311c48ad5b2d37a6ee733ad2b593f67dc5c8d",
+      "mime": "text/html",
+      "ok": true
+    }
+  ]
+}

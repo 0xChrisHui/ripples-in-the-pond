@@ -100,6 +100,15 @@ assert.equal(
   evaluate<number>('parseEvents(eventsFixture,parseSoundSet(soundSetFixture)).length'),
   7,
 );
+context.fullTrackEvents = Array.from({ length: 621 }, (_, index) => ({
+  key: 'a', time: 61_000 + index * 1000, duration: 7_000,
+}));
+assert.equal(evaluate<number>(
+  'parseEvents(fullTrackEvents,parseSoundSet(soundSetFixture)).at(-1).time',
+), 681_000, '长曲的尾段音符可以通过永久回放校验');
+assert.equal(evaluate<number>(
+  "playbackDurationMs({ duration: 600 }, parseEvents(fullTrackEvents,parseSoundSet(soundSetFixture)), new Map([['a', { duration: 2 }]]))",
+), 683_000, '尾段音符仍参与回放时长计算');
 const missingSpace = structuredClone(soundSet);
 missingSpace.entries.splice(26, 1);
 context.missingSpace = missingSpace;

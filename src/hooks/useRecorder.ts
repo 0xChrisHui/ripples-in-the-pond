@@ -4,10 +4,6 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { usePlayer } from '@/src/components/player/PlayerProvider';
 import type { KeyEvent } from '@/src/types/jam';
 
-/** 录制上限 */
-const MAX_DURATION_MS = 60_000;
-const MAX_EVENTS = 500;
-
 interface UseRecorderOptions {
   /** 录制完成时的回调 */
   onComplete?: (result: RecordingResult) => void;
@@ -27,120 +23,82 @@ export interface RecordingResult {
   events: KeyEvent[];
 }
 
+function toTrackTimeMs(positionSeconds: number): number {
+  return Math.max(0, Math.round(positionSeconds * 1000));
+}
+
 /**
  * 录制 hook — 绑定 PlayerProvider 生命周期
  *
  * 播放开始 → 自动开始录制
- * 播放结束 / 超时 / 超事件数 → 自动停止录制
+ * 曲终 / 停止 / 换曲 → 完成当前录制
  * 没播放时按键 → 不录制
  *
- * 时间基准：背景曲 AudioContext.currentTime（秒→毫秒）
- * 单一时钟源，录制回放与背景曲进度完全对齐
+ * 使用背景曲的实际播放位置，拖动进度后音符仍落在对应的曲目时间点。
  */
 export function useRecorder(options: UseRecorderOptions = {}): UseRecorderReturn {
   const { subscribe, getCurrentTime } = usePlayer();
   const [recording, setRecording] = useState(false);
 
-  // 录制开始时的 AudioContext.currentTime（秒），作为时间零点
-  const audioStartRef = useRef(0);
   const eventsRef = useRef<KeyEvent[]>([]);
-  // pending 按键：key → 按下时的音频时间（毫秒，相对于录制开始）
+  // 尚未松开的按键与它在原曲上的起始时间。
   const pendingRef = useRef<Map<string, number>>(new Map());
   const trackIdRef = useRef('');
   const recordingRef = useRef(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCompleteRef = useRef(options.onComplete);
   useEffect(() => { onCompleteRef.current = options.onComplete; }, [options.onComplete]);
 
-  /** 当前音频时间相对于录制开始的偏移（毫秒） */
-  const audioElapsed = useCallback(() => {
-    return Math.round((getCurrentTime() - audioStartRef.current) * 1000);
-  }, [getCurrentTime]);
+  const finishKey = useCallback((key: string, endMs: number) => {
+    const time = pendingRef.current.get(key);
+    if (time === undefined) return;
+    pendingRef.current.delete(key);
+    eventsRef.current.push({ key, time, duration: Math.max(0, endMs - time) });
+  }, []);
 
-  const stopRecording = useCallback(() => {
+  const stopRecording = useCallback((positionSeconds: number) => {
     if (!recordingRef.current) return;
     recordingRef.current = false;
     setRecording(false);
 
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-
-    // 把还没抬起的键强制结束
-    const nowMs = audioElapsed();
-    pendingRef.current.forEach((downTimeMs, key) => {
-      eventsRef.current.push({
-        key,
-        time: downTimeMs,
-        duration: Math.max(0, nowMs - downTimeMs),
-      });
-    });
-    pendingRef.current.clear();
+    const endMs = toTrackTimeMs(positionSeconds);
+    for (const key of pendingRef.current.keys()) finishKey(key, endMs);
 
     const result: RecordingResult = {
       trackId: trackIdRef.current,
       events: [...eventsRef.current],
     };
 
-    console.log(
-      `[recorder] 录制结束：${result.events.length} 个事件`,
-      result.events,
-    );
+    console.log(`[recorder] 录制结束：${result.events.length} 个事件`);
     onCompleteRef.current?.(result);
-  }, [audioElapsed]);
+  }, [finishKey]);
 
   const startRecording = useCallback((trackId: string) => {
     eventsRef.current = [];
     pendingRef.current.clear();
-    audioStartRef.current = getCurrentTime();
     trackIdRef.current = trackId;
     recordingRef.current = true;
     setRecording(true);
 
-    // 60 秒超时自动停止
-    timerRef.current = setTimeout(stopRecording, MAX_DURATION_MS);
     console.log('[recorder] 录制开始');
-  }, [stopRecording, getCurrentTime]);
+  }, []);
 
   // 订阅播放生命周期
   useEffect(() => {
     const unsub = subscribe({
       onPlayStart: (track) => startRecording(track.id),
-      onPlayEnd: () => stopRecording(),
+      onPlayEnd: stopRecording,
     });
     return unsub;
   }, [subscribe, startRecording, stopRecording]);
 
   const recordKeyDown = useCallback((key: string) => {
     if (!recordingRef.current) return;
-    if (eventsRef.current.length >= MAX_EVENTS) {
-      stopRecording();
-      return;
-    }
-    pendingRef.current.set(key, audioElapsed());
-  }, [stopRecording, audioElapsed]);
+    pendingRef.current.set(key, toTrackTimeMs(getCurrentTime()));
+  }, [getCurrentTime]);
 
   const recordKeyUp = useCallback((key: string) => {
-    if (!recordingRef.current) return;
-    const downTimeMs = pendingRef.current.get(key);
-    if (downTimeMs === undefined) return;
-    pendingRef.current.delete(key);
-
-    const nowMs = audioElapsed();
-    eventsRef.current.push({
-      key,
-      time: downTimeMs,
-      duration: Math.max(0, nowMs - downTimeMs),
-    });
-  }, [audioElapsed]);
-
-  // 清理定时器
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
+    finishKey(key, toTrackTimeMs(getCurrentTime()));
+  }, [finishKey, getCurrentTime]);
 
   return { recording, recordKeyDown, recordKeyUp };
 }
