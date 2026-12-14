@@ -3,6 +3,11 @@
 > 只记**为什么**，不记"做了什么"（"做了什么"看 git log）。
 > 一条 1-3 行，密度像 commit message。三个月后光看 git log 想不起来的事，才写到这里。
 
+## 2026-12-14 — 长曲合奏修复：新版永久解码器与换行符
+
+- 解码器登记表改为允许新旧并存（活动版本需有 verified 账本），旧队列/订单/快照继续用 `08eb…`，只有新订单跟随指针；切换用 `activate-decoder.ts`，回滚=把 `decoder_id` 改回 `score-decoder-v3-08eb79642b8e`。
+- Windows 工作区的 `src/score-decoder/index.html` 是 CRLF，上传到 Arweave 的字节是 CRLF 版（sha256 `86f6678d…`，txid `UqXOXIwBF_EeTZO47lywxwMcpwVq-yVQBLN70904JEg`）；Git blob 经 autocrlf 为 LF（`c95b6c19…`）。两者只差换行，复现方法：`git show HEAD:src/score-decoder/index.html | sed 's/$/\r/' | sha256sum`。未重传以免多一个永久对象；之后凡跑 `publish-decoder`/`activate-decoder` 都要在这台 Windows 工作区。
+
 ## 2026-11-14 — P24 连续推进保留分钟调度
 
 - 用户选择在 P24 内优化单张等待，继续使用 cron-job.org；同一调用持有订单租约、每步保存后读回、批内轮转，预算不足或无进展即退出。避免引入秒级服务；保留跨批最早优先和未知上传/交易复核，2–5 分钟仅为待实测目标。
