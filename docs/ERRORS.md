@@ -913,6 +913,37 @@
 - 新增网络等待会使resume拒绝被延迟处理；在手势内调用后立即await，授权被拒时不发音频请求。新增回归失败后修复通过。
 - 浏览器采集器遇到Next资源计时中空name，URL解析报错；定位为空计时项，采集时过滤并保留真实音频断言。此为验收脚本问题，非产品异常。
 
+### 2026-11-20 P25 Step 5：本地传输与公网证书前置失败
+- Git OpenSSH 在沙箱内无法创建信号管道；按工具要求提升权限后执行。Windows PowerShell 5 对无 BOM 中文脚本读取异常，修正 UTF-8 BOM；DPAPI 私钥没有输出或写入明文文件。
+- 恢复会话控制行使用 CRLF 导致远端 eval 最后一行语法错误，退出 trap 自动撤回 SSH/防火墙限制；改为显式 LF 后，独立 deploy 新连接与 root 拒绝负测通过。
+- nginx reload 后立即读取可能暂时命中旧 worker 返回404；Windows 随后读回200，加入有界就绪重试。
+- 服务器安装官方 Certbot 时，PyPI 连接报 Network is unreachable；未到 ACME 签发阶段。依用户预授权回退到临时自签证书，Windows --cacert 固定证书验证200、准确长度和SHA-256；普通公众证书信任仍未完成。
+- Windows curl 的 Schannel 在沙箱内报 SEC_E_NO_CREDENTIALS，提升权限后固定证书验证通过。未关闭证书校验。
+
+### 2026-11-20 P25：IP ACME 测试签发出站阻塞
+- 服务器 PyPI 不通；本机按 Linux/Python 3.11 下载官方 wheel，逐个对照 PyPI SHA-256，SSH 传入并离线安装 Certbot 5.10.0 成功。
+- 实际 staging 申请仍在 ACME `/directory` 报 Network is unreachable；IPv4 直连亦超时。公网 HTTP-01 预检通过，主机出站 accept，但尚未定位外部网络阻塞原因。未申请正式证书或切换 nginx，续期未配置；原自签证书保留。证据见 `reviews/evidence/p25-ip-acme/report.md`。
+
+### 2026-11-21 P25 Step 6：AWS 登录与权威 DNS 验证
+
+- AWS CLI 浏览器授权成功后，后台进程为缺失的地区配置尝试交互，报 `No Windows console found`。授权缓存已经落在 CLI 自有目录。核对本次会话后，仅把地区和会话标识关联到本机 `pond-p25` profile，STS 及 Route 53 只读查询通过。
+- Windows 直查 UDP 和 TCP DNS 返回 `198.18.*`，香港节点直查 UDP 53 超时。改用大陆和美国外部探针直接验证四台 Route 53 权威服务器。探针拒绝 `CAA` 查询类型，改发 TCP `ANY`，四台均返回三条 CAA，与 AWS 查询和记录读回一致。[执行记录](../playbook/phase-25/02-execution-log.md)
+
+### 2026-11-21 P25 Step 7 正式域名证书与回源
+
+- 域名注册数据已改，`.xyz` 权威 DNS 仍指向旧 Vercel NS，Let's Encrypt 首次测试申请因此查不到 Route 53 的 TXT。过渡期把同一个临时验证值同步到旧 Vercel DNS，测试、正式签发均通过，结束后读回确认两边已清理。
+- 隔离 nginx 的早期回源报证书链校验失败，状态和缓存目录也有权限错误。现场使用腾讯云 VPC 解析器，显式设置 TLS 1.2／1.3 和证书链深度 3，继续校验系统 CA。调整 worker 的目录访问权限后，回源和健康端点检查通过。
+- Windows 打包的 CRLF 使 Linux 自检的 shebang 失败，启用脚本自动恢复原 nginx。转换运维文件的换行后重试，HK1 正式服务、IP 探针和上游自检均通过。[执行记录](../playbook/phase-25/02-execution-log.md)
+
+### 2026-11-21 P25 夜间预热中的多段 Range
+
+- 以同一路径向 Vercel 改写接口请求多个 Range 时，后续请求命中缓存并返回首段。Blob 本源正确。实测每段在回源地址有独立查询值后，四段都返回指定范围。已调整 HK1 媒体回源并通过完整下载、跨段、尾段和全量预热。切同源镜像前还需解决 Vercel 直连路径的分段缓存问题。[执行记录](../playbook/phase-25/02-execution-log.md)
+
+### 2026-11-21 P25 Step 9 浏览器验证
+
+- 本机指定香港 IP 后，浏览器请求仍由本机网络代理送往 Vercel。会话执行策略拒绝启动 SSH 转发。改由真实大陆拨测验证香港入口和响应缓存头，浏览器拖动通过 Vercel 入口验证；大陆手机端到端仍待验。
+- 首次 404 脚本遗漏了 Arweave 网关重定向后的子域名。按浏览器请求的重定向链识别网关后，捕捉到同一个 Echo 音频从官网 404 回退至永久网关 200。[执行记录](../playbook/phase-25/02-execution-log.md)
+
 ### 2026-11-21 P26 本地验证
 
 - Git Bash 启动退出 0xC0000142。改从 PowerShell 分项运行后拿到类型、Lint、业务 Gate 和合约结果。

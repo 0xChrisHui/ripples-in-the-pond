@@ -41,7 +41,7 @@
 | 生成器（含全部 25 种风格） | `scripts/p23/cover-gen/`：`lib.ts`（工具、画框、A/B）、`styles/`、`batch.ts`（出 PNG 母版）、`tojpg.ts`（转 JPG + 轮转 manifest）、`verify-jpg.ts`（校验） | 是（尚未 commit） |
 | JPG 池（600 张 + `manifest.json`） | `data/p23/cover-pool/` | 否（gitignore） |
 | PNG 母版（1200 张，1000×1000，481MB） | `data/p23/cover-masters/` | 否（gitignore） |
-| 样图预览页（25 种 × 3 张） | 桌面 `score-cover-samples/preview.html` | 否 |
+| 样图预览页（25 种 × 3 张） | `.local-archive/p23-cover-samples/preview.html`（本地归档，不入库） | 否 |
 
 重生成：`npx tsx scripts/p23/cover-gen/batch.ts <字母> data/p23/cover-masters 100`，再 `npx tsx scripts/p23/cover-gen/tojpg.ts data/p23/cover-masters data/p23/cover-pool 50`。
 
