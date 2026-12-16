@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import SemiLogin from './SemiLogin';
 import WalletLoginOptions from './WalletLoginOptions';
 import { setLoginSession } from './login-session';
+import { trackEvent } from '@/src/lib/analytics/umami';
 import './auth-dialog.css';
 
 /**
@@ -65,6 +66,7 @@ export default function LoginModal({ externalWalletLoginEnabled }: {
       if (!emailLoginRequested.current) return;
       emailLoginRequested.current = false;
       setLoginSession('email');
+      trackEvent('login', { method: 'email' });
       closeLoginModal();
     },
     onError: () => {
@@ -176,6 +178,7 @@ export default function LoginModal({ externalWalletLoginEnabled }: {
           <>
             <SemiLogin onSuccess={() => {
               setLoginSession('semi');
+              trackEvent('login', { method: 'semi' });
               closeLoginModal();
             }} />
             <div className="auth-dialog__divider"><span>{t('or')}</span></div>

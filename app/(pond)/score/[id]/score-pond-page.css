@@ -69,6 +69,7 @@
 .score-fallback p { color: var(--p11-muted); font-size: var(--p11-text-body); line-height: var(--p11-leading-body); }
 .score-fallback__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .score-fallback__actions :is(a,button) { display: inline-flex; min-height: 44px; align-items: center; padding: 8px 24px; border: 1px solid var(--p11-line-strong); border-radius: 24px; background: var(--p11-surface); color: var(--p11-bone); text-decoration: none; }
+.score-lifecycle__note { margin: 14px 0; padding: 0 8px; color: var(--p11-muted); font-size: 12px; line-height: 1.6; text-align: center; }
 .score-lifecycle__steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; max-width: 600px; margin: 0; padding: 0; list-style: none; color: var(--p11-faint); font-size: 11px; }
 .score-lifecycle__steps [aria-current="step"] { color: var(--p11-bone); }
 @media (max-width: 767px) { .score-pond-page__hero { padding: 96px 16px 72px; gap: 16px; } .score-record-anchor__bar { height: 54px; } }

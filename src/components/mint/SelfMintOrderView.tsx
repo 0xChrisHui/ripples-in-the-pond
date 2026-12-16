@@ -8,6 +8,7 @@ import { explorerTxUrlFor, getChainDefinition } from '@/src/lib/chain/multichain
 import { useAuth } from '@/src/hooks/useAuth';
 import { useEthereumScoreMint, type MintGasEstimate } from '@/src/hooks/useEthereumScoreMint';
 import { forgetMintHash, readMintHash, recoverMintHash } from '@/src/lib/self-mint/client-hash';
+import { trackOnce } from '@/src/lib/analytics/umami';
 import { useServerText } from '@/src/i18n/use-server-text';
 import { useLocaleSwitch } from '@/src/i18n/LocaleProvider';
 import { HTML_LANG } from '@/src/i18n/locale';
@@ -44,6 +45,7 @@ export default function SelfMintOrderView({ orderId, onClose }: {
   const errorText = (value: ViewError) => serverText(value.server, t(`errors.${value.key}`));
 
   useEffect(() => { setRecoverableHash(readMintHash(orderId)); }, [orderId]);
+  useEffect(() => { if (order?.status === 'success') trackOnce('mint_success', orderId); }, [order?.status, orderId]);
   useMintDialogFocus(dialogRef, closeRef, busyRef, Boolean(order || error));
 
   const load = useCallback(async () => {

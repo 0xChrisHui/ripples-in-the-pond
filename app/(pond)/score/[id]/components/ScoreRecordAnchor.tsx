@@ -11,7 +11,8 @@ type Props = {
   title: string;
   coverUrl: string;
   playback: UseScorePlaybackResult;
-  eclipseAvailable: boolean;
+  /** 不传 = 这页没有池塘场景，播放时保留唱片封面。 */
+  eclipseAvailable?: boolean;
 };
 
 function anchorState(playback: UseScorePlaybackResult): RecordAnchorState {
@@ -24,7 +25,7 @@ export default function ScoreRecordAnchor({ title, coverUrl, playback, eclipseAv
   const state = anchorState(playback);
   const perform = usePerformPlayback(playback);
   const hintKey = playbackStatusKey(playback.state, playback.playRequested);
-  const eclipse = eclipseAvailable
+  const eclipse = eclipseAvailable === undefined ? undefined : eclipseAvailable
     ? <span className="score-eclipse-viewport-anchor" />
     : <span className="score-eclipse-fallback" />;
 

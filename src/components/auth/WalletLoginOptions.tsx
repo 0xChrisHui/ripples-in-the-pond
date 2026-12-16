@@ -6,6 +6,7 @@ import {
   type ConnectedWallet,
   type WalletListEntry,
 } from '@privy-io/react-auth';
+import { trackEvent } from '@/src/lib/analytics/umami';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { getAddress } from 'viem';
@@ -55,6 +56,7 @@ export default function WalletLoginOptions({
     try {
       await wallet.loginOrLink();
       setLoginSession('external_wallet', getAddress(wallet.address));
+      trackEvent('login', { method: 'external_wallet' });
       onSuccess();
     } catch {
       setError('signFailed');

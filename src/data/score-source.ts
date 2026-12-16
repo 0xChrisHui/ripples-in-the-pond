@@ -10,6 +10,7 @@ import type { ScoreProvenance } from './score/metadata';
 import { getActiveScoreSnapshot } from './score/snapshot-source';
 import { getChainDefinition } from '@/src/lib/chain/multichain/registry';
 import { LEGACY_SCORE_CONTRACT, LEGACY_SCORE_EXPLORER } from './score/legacy-identity';
+import { buildProcessingPlayback, type ProcessingPins } from './score/processing-playback';
 import type { ScoreMintStatus, ScorePlaybackManifest } from '@/src/types/jam';
 import type { ScorePlaybackBootstrap, ScoreSnapshotReceipt } from '@/src/features/score-playback/types';
 import type { Track } from '@/src/types/tracks';
@@ -36,6 +37,7 @@ export type ScoreReadyData = ScorePageBase & {
 };
 export type ScoreProcessingData = ScorePageBase & {
   state: 'processing'; track: Track; eventCount: number; manifest?: never;
+  playbackBootstrap: ScorePlaybackBootstrap | null;
 };
 export type ScoreFailedData = ScorePageBase & {
   state: 'failed'; track?: never; eventCount: number | null;
@@ -44,7 +46,7 @@ export type ScoreFailedData = ScorePageBase & {
 export type ScorePageData = ScoreReadyData | ScoreProcessingData | ScoreFailedData;
 export type { ScoreProvenance } from './score/metadata';
 
-type QueueRow = {
+type QueueRow = ProcessingPins & {
   id: string; status: ScoreMintStatus; token_id: number | null; token_uri: string | null;
   tx_hash: string | null; uri_tx_hash: string | null; created_at: string;
   cover_ar_tx_id: string; failure_kind: string | null;
@@ -126,7 +128,8 @@ function snapshotFailure(tokenId: number, holder: string | null, contract: strin
 async function getScoreByQueueId(queueId: string): Promise<ScorePageData | null> {
   const { data, error } = await supabaseAdmin.from('score_nft_queue').select(
     'id,status,token_id,token_uri,tx_hash,uri_tx_hash,created_at,cover_ar_tx_id,'
-    + 'failure_kind,user_id,pending_score_id,track_id',
+    + 'failure_kind,user_id,pending_score_id,track_id,'
+    + 'base_ar_tx_id,base_sha256,base_bytes,sounds_map_ar_tx_id',
   ).eq('id', queueId).maybeSingle();
   if (error) {
     console.error('[score-source] queue query failed:', error);
@@ -145,7 +148,7 @@ async function getScoreByQueueId(queueId: string): Promise<ScorePageData | null>
 
 async function buildQueueScore(queue: QueueRow): Promise<ScorePageData> {
   const [pending, trackResult, user, holder] = await Promise.all([
-    supabaseAdmin.from('pending_scores').select('event_count').eq('id', queue.pending_score_id).maybeSingle(),
+    supabaseAdmin.from('pending_scores').select('event_count,events_data').eq('id', queue.pending_score_id).maybeSingle(),
     supabaseAdmin.from('tracks').select('*').eq('id', queue.track_id).maybeSingle(),
     supabaseAdmin.from('users').select('evm_address').eq('id', queue.user_id).maybeSingle(),
     queue.token_id == null ? Promise.resolve(null) : getScoreOwner(queue.token_id),
@@ -179,6 +182,7 @@ async function buildQueueScore(queue: QueueRow): Promise<ScorePageData> {
   }
   if (queue.status !== 'success') {
     return { ...base, state: 'processing', id: queue.id,
+      playbackBootstrap: buildProcessingPlayback(queue, pending.data?.events_data),
       provenance: provenance({ tokenId: queue.token_id, holder, creator, mintTx: queue.tx_hash,
         setUriTx: queue.uri_tx_hash }) };
   }
