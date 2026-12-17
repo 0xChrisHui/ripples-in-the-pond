@@ -5,6 +5,7 @@ import { buildPutArguments, redactBlobSecrets } from '../p15-h/edge/vercel-blob'
 import type { Asset } from './sync/assets';
 import { coverMime, freshUrl, unsafeSvg } from './sync/media';
 import { assertUploadTarget, parseOptions } from './sync/options';
+import { poolAssets } from './sync/pool';
 import { syncAssets } from './sync/run';
 
 const audio = Buffer.from('ID3');
@@ -17,7 +18,7 @@ const json: Asset = { id: 'b'.repeat(43), kind: 'json', bytes: null, references:
 test('解析参数、确定公开源并拒绝无效路径', () => {
   const defaults = parseOptions([], { NEXT_PUBLIC_MEDIA_MIRROR_BASE_URL: 'https://pond-ripple.xyz/media' });
   assert.deepEqual(defaults, {
-    apply: false, includeJson: false, report: undefined,
+    apply: false, pool: false, coverLimit: undefined, includeJson: false, report: undefined,
     blobBase: 'https://snyugncezabohwf6.public.blob.vercel-storage.com/media',
   });
   const env = {
@@ -30,13 +31,24 @@ test('解析参数、确定公开源并拒绝无效路径', () => {
     '--apply', '--include-json', '--report', 'summary.json',
     '--blob-base', 'https://store3.public.blob.vercel-storage.com/media/',
   ], env), {
-    apply: true, includeJson: true, report: 'summary.json',
+    apply: true, pool: false, coverLimit: undefined, includeJson: true, report: 'summary.json',
     blobBase: 'https://store3.public.blob.vercel-storage.com/media',
   });
-  for (const args of [['--unknown'], ['--report'], ['--apply=false'],
+  assert.equal(parseOptions(['--pool', '--cover-limit', '200'], env).coverLimit, 200);
+  assert.equal(parseOptions(['--pool', '--cover-limit', '0'], env).coverLimit, 0);
+  for (const args of [['--cover-limit', '-1'], ['--cover-limit', 'x'], ['--unknown'], ['--report'], ['--apply=false'],
     ['--blob-base', 'https://pond-ripple.xyz/media']]) {
     assert.throws(() => parseOptions(args, env));
   }
+});
+
+test('素材池包含底曲、33 个音效和封面，按 txid 去重，缺底曲身份即失败', () => {
+  const track = { week: 1, base_ar_tx_id: 'd'.repeat(43), base_bytes: 3, base_sha256: null };
+  const cover = { ar_tx_id: 'e'.repeat(43) };
+  const assets = poolAssets([track, { ...track, week: 2 }], [cover, cover]);
+  assert.equal(assets.length, 1 + 33 + 1);
+  assert.equal(assets.filter(item => item.kind === 'image').length, 1);
+  assert.throws(() => poolAssets([{ ...track, base_ar_tx_id: null }], []), /No\.1 底曲/);
 });
 
 test('查询参数保留已有值并在每次请求换新', () => {

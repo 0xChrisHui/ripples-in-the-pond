@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createVercelBlobWriter, redactBlobSecrets } from '../p15-h/edge/vercel-blob';
 import { readPublishedAssets } from './sync/assets';
 import { assertUploadTarget, parseOptions } from './sync/options';
+import { readPoolAssets } from './sync/pool';
 import { syncAssets } from './sync/run';
 
 function redact(message: string) {
@@ -16,7 +17,7 @@ function redact(message: string) {
 
 async function main() {
   const options = parseOptions(process.argv.slice(2));
-  const { inventory, objects } = await readPublishedAssets(true);
+  const { inventory, objects } = options.pool ? await readPoolAssets(options.coverLimit) : await readPublishedAssets(true);
   const writer = options.apply ? createVercelBlobWriter(true) : undefined;
   const report = await syncAssets(objects, options, fetch, writer && (async (asset, bytes, mime) => {
     assertUploadTarget(options.blobBase);
@@ -30,7 +31,7 @@ async function main() {
     }
   }));
   for (const asset of report.results) {
-    if (asset.wasMissing || asset.status === 'failed') {
+    if (asset.status === 'failed' || (asset.wasMissing && !options.pool)) {
       console.log(redact(JSON.stringify(asset)));
     }
   }

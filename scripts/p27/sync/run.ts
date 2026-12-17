@@ -63,11 +63,16 @@ export async function syncAssets(
   const selected = assets.filter(asset => options.includeJson || asset.kind !== 'json');
   if (!selected.length) throw new Error('没有枚举到待检查的发行资源');
   const results: Result[] = [];
-  const concurrency = options.apply ? 1 : 3;
+  // 素材池有数百个小文件，逐个上传要数小时；各对象路径互不相同，可以并行。
+  const concurrency = options.pool ? (options.apply ? 2 : 8) : (options.apply ? 1 : 3);
   for (let offset = 0; offset < selected.length; offset += concurrency) {
     results.push(...await Promise.all(
       selected.slice(offset, offset + concurrency).map(asset => check(asset, options, fetcher, put)),
     ));
+    // 素材池上传耗时长，定期报进度。
+    if (options.pool && options.apply && results.length % 40 === 0) {
+      console.log(`进度 ${results.length}/${selected.length}，失败 ${results.filter(r => r.status === 'failed').length}`);
+    }
   }
   const gaps = results.filter(asset => asset.wasMissing);
   const summary = {

@@ -9,6 +9,8 @@ export function parseOptions(args: string[], env: Record<string, string | undefi
     args,
     options: {
       apply: { type: 'boolean' },
+      pool: { type: 'boolean' },
+      'cover-limit': { type: 'string' },
       'include-json': { type: 'boolean' },
       'blob-base': { type: 'string' },
       report: { type: 'string' },
@@ -24,8 +26,14 @@ export function parseOptions(args: string[], env: Record<string, string | undefi
     throw new Error('Blob 基址必须是公开 Vercel Blob HTTPS 地址，可带 /media 路径');
   }
   if (values.report === '') throw new Error('--report 需要文件路径');
+  const coverLimit = values['cover-limit'] === undefined ? undefined : Number(values['cover-limit']);
+  if (coverLimit !== undefined && (!Number.isSafeInteger(coverLimit) || coverLimit < 0)) {
+    throw new Error('--cover-limit 必须是非负整数（0 = 不传封面）');
+  }
   return {
     apply: values.apply ?? false,
+    pool: values.pool ?? false,
+    coverLimit,
     includeJson: values['include-json'] ?? false,
     blobBase: `${blob.origin}/media`,
     report: values.report,

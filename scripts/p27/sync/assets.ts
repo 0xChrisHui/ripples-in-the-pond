@@ -21,7 +21,7 @@ type ScoreOrder = { token_id: number; token_uri: string; cover_ar_tx_id: string 
 type SelfMint = ScoreOrder & { chain_id: number; score_contract: string };
 type Echo = { token_id: number; token_uri: string; p14_contract: string; recipe: string;
   image_ar_tx_id: string; metadata_sha256: string };
-async function select<T>(table: string, fields: string, filter: Record<string, string>): Promise<T[]> {
+export async function select<T>(table: string, fields: string, filter: Record<string, string>): Promise<T[]> {
   const serverUrl = env.SERVER_SUPABASE_URL?.trim();
   const serverKey = env.SERVER_SUPABASE_SERVICE_ROLE_KEY?.trim();
   const url = serverUrl || env.NEXT_PUBLIC_SUPABASE_URL;
