@@ -5,7 +5,6 @@ import { privyConfig } from '@/src/lib/auth/privy';
 import { PlayerProvider } from '@/src/components/player/PlayerProvider';
 import BottomPlayer from '@/src/components/player/BottomPlayer';
 import LoginModal from '@/src/components/auth/LoginModal';
-import DraftAutoSync from '@/src/components/auth/DraftAutoSync';
 import NavigationFeedback from '@/src/components/navigation/NavigationFeedback';
 import LocaleProvider from '@/src/i18n/LocaleProvider';
 import MintStatusPrefetch from '@/src/components/music-catalog/claim/MintStatusPrefetch';
@@ -32,7 +31,6 @@ export default function Providers({ children, externalWalletLoginEnabled }: {
           {children}
           <NavigationFeedback />
           <MintStatusPrefetch />
-          <DraftAutoSync />
           <BottomPlayer />
           <LoginModal externalWalletLoginEnabled={externalWalletLoginEnabled} />
         </PlayerProvider>

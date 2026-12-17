@@ -185,7 +185,6 @@
       "archiveFailed": "Couldn't create the work's archive",
       "uploadFailed": "Upload failed; still saved on this device",
       "localOnly": "Saved only on this device",
-      "saving": "Saving…",
       "syncing": "Syncing",
       "previewFailed": "Preview failed to load; you can retry",
       "loading": "Loading…",

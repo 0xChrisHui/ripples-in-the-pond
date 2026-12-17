@@ -6,7 +6,7 @@ import { useAuth } from '@/src/hooks/useAuth';
 import { useTranslations } from 'next-intl';
 import { useMsg } from '@/src/i18n/msg';
 import { useServerText } from '@/src/i18n/use-server-text';
-import { useMeArchive, type ArchiveRecording } from '@/src/hooks/me/useMeArchive';
+import { useMeArchive } from '@/src/hooks/me/useMeArchive';
 import { useOwnedEchoes } from '@/src/hooks/me/useOwnedEchoes';
 import { useScoreRoutePreload } from '@/src/hooks/me/useScoreRoutePreload';
 import { archiveCount, archiveLoading } from '@/src/hooks/me/archive-state';
@@ -35,7 +35,7 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
   const auth = useAuth();
   const t = useTranslations('me'), ta = useTranslations('account');
   const msgText = useMsg(), serverText = useServerText();
-  const { ownerId, scores, recordings, materials, retry, markQueued } = useMeArchive({
+  const { ownerId, scores, recordings, materials, retry } = useMeArchive({
     authenticated: auth.authenticated,
     authSource: auth.authSource,
     userId: auth.userId,
@@ -131,13 +131,6 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
     void retry('recordings');
     void retry('scores');
   };
-  const onRecordingQueued = (recording: ArchiveRecording, queueId?: string) => {
-    if (!queueId) { refreshRecordings(); return; }
-    // 先让唱片区出现"排队中"并刷新真实状态；待铸造稍后再对账，避免"已提交"一闪而过
-    markQueued(recording, queueId);
-    void retry('scores');
-    window.setTimeout(() => { void retry('recordings'); }, 1_300);
-  };
   const { records: recordStart, pending: pendingStart, favorites: favoriteStart } = starts;
   return (
     <ArchiveMintProvider userId={auth.userId} walletCapability={auth.walletCapability}
@@ -182,7 +175,7 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
                 onPageChange={(page) => changePage('pending', page)}>
                 {recordings.items.slice(pendingStart, pendingStart + ARCHIVE_PAGE_SIZES.pending).map((recording, index) => (
                   <RecordingArchiveRow key={recording.key} recording={recording}
-                    index={pendingStart + index} onQueued={onRecordingQueued} />
+                    index={pendingStart + index} onQueued={refreshRecordings} />
                 ))}
                 {archiveLoading(recordings) && (pendingCount ?? 0) === 0 && <div className="me-archive__skeleton" />}
               </ArchiveSection>

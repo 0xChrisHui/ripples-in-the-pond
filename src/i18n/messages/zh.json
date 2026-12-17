@@ -185,7 +185,6 @@
       "archiveFailed": "作品档案建立失败",
       "uploadFailed": "上传失败，仍保存在此设备",
       "localOnly": "仅保存在此设备",
-      "saving": "正在保存…",
       "syncing": "正在同步",
       "previewFailed": "试听加载失败，可重试",
       "loading": "读取中…",
