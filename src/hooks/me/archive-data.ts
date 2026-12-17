@@ -3,6 +3,12 @@ import { DRAFT_TTL_MS } from '@/src/lib/constants';
 import { msg, type Msg } from '@/src/i18n/msg';
 import type { KeyEvent, MyScoresResponse, SaveScoreResponse } from '@/src/types/jam';
 import type { OwnedNFT, Track } from '@/src/types/tracks';
+import { toPlayerTrack } from '@/src/lib/music-catalog/player-adapter';
+
+/** 上传响应不带曲目；从本地目录取，取不到就不显示试听（铸造不受影响）。 */
+function catalogTrack(trackId: string): Track | undefined {
+  try { return toPlayerTrack(trackId); } catch { return undefined; }
+}
 
 export type ArchiveRecording = {
   key: string;
@@ -31,8 +37,11 @@ export function uploadedRecording(
     createdAt: draft.createdAt,
     expiresAt: result.expiresAt,
     pendingScoreId: result.scoreId,
+    track: catalogTrack(draft.trackId),
     events: draft.eventsData,
     eventCount: draft.eventsData.length,
+    // 刚上传的草稿不可能已有开包意图；直接给 false，勾选框和铸造按钮不必等回读
+    packWanted: false,
     awaitingRefresh: true,
   };
 }

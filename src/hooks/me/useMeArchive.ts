@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMyNFTs } from '@/src/data/nfts-source';
-import { fetchMyScoreNFTs, fetchMyScores } from '@/src/data/jam-source';
+import { fetchMyScoreNFTs } from '@/src/data/jam-source';
 import { getDrafts } from '@/src/lib/draft-store';
 import { setCachedNFTs } from '@/src/lib/nft-cache';
 import { useScoreNftPolling } from '@/src/hooks/score/useScoreNftPolling';
@@ -13,7 +13,7 @@ import {
 import {
   emptyMaterials, emptyRecordings, emptyScores, loadingPhase, type ArchiveSlice,
 } from './archive-state';
-import { syncLocalDrafts } from './draft-sync';
+import { loadRecordingsSection } from './archive/recordings-load';
 export type { ArchiveRecording } from './archive-data';
 export type { ArchivePhase, ArchiveSlice } from './archive-state';
 type Params = {
@@ -35,7 +35,7 @@ export function useMeArchive({ authenticated, authSource, userId, getAccessToken
   const tokenRef = useRef(getAccessToken);
   const generationRef = useRef(0);
   const activeOwnerRef = useRef<string | null>(null);
-  const syncingRef = useRef(new Set<string>());
+  const uploadedRef = useRef(new Map<string, ArchiveRecording>());
   useEffect(() => { tokenRef.current = getAccessToken; });
   const isCurrent = useCallback((generation: number, owner: string | null,
     source: ArchiveAuthSource | null) => (
@@ -59,49 +59,16 @@ export function useMeArchive({ authenticated, authSource, userId, getAccessToken
       }));
     }
   }, [isCurrent]);
-  const syncDrafts = useCallback(async (
-    token: string, generation: number, owner: string, source: ArchiveAuthSource,
-  ) => {
-    const drafts = getDrafts().filter((draft) => !syncingRef.current.has(draft.clientDraftId));
-    if (!drafts.length) return;
-    drafts.forEach((draft) => syncingRef.current.add(draft.clientDraftId));
-    const active = () => isCurrent(generation, owner, source);
-    const result = await syncLocalDrafts(token, drafts, active);
-    drafts.forEach((draft) => syncingRef.current.delete(draft.clientDraftId));
-    if (!active()) return;
-    try {
-      const server = await fetchMyScores(token);
-      if (!active()) return;
-      const remote = recordingsFrom(server, []);
-      writeArchiveCache({ authSource: source, userId: owner }, 'recordings', '/api/me/scores?light=1', remote);
-      setRecordings({
-        items: recordingsFrom(server, getDrafts(), result.failedIds, result.uploaded),
-        phase: 'ready', error: null, resolved: true,
-      });
-    } catch (error) {
-      if (active()) setRecordings((current) => ({
-        ...current, phase: 'error', error: message(error, '草稿已同步，但录音刷新失败'),
-      }));
-    }
-  }, [isCurrent]);
   const loadRecordings = useCallback(async (
     token: string, generation: number, owner: string, source: ArchiveAuthSource,
   ) => {
     if (!isCurrent(generation, owner, source)) return;
-    setRecordings((current) => ({ ...current, phase: loadingPhase(current), error: null }));
-    try {
-      const server = await fetchMyScores(token);
-      if (!isCurrent(generation, owner, source)) return;
-      const remote = recordingsFrom(server, []);
-      writeArchiveCache({ authSource: source, userId: owner }, 'recordings', '/api/me/scores?light=1', remote);
-      setRecordings({ items: recordingsFrom(server, getDrafts()), phase: 'ready', error: null, resolved: true });
-      void syncDrafts(token, generation, owner, source);
-    } catch (error) {
-      if (isCurrent(generation, owner, source)) setRecordings((current) => ({
-        ...current, phase: 'error', error: message(error, '录音档案读取失败'),
-      }));
-    }
-  }, [isCurrent, syncDrafts]);
+    await loadRecordingsSection({
+      token, identity: { authSource: source, userId: owner },
+      active: () => isCurrent(generation, owner, source),
+      uploaded: uploadedRef.current, setRecordings,
+    });
+  }, [isCurrent]);
 
   const loadMaterials = useCallback(async (
     token: string, generation: number, owner: string, source: ArchiveAuthSource,
@@ -143,11 +110,10 @@ export function useMeArchive({ authenticated, authSource, userId, getAccessToken
     }
     if (section === 'scores') await loadScores(token, generation, owner, authSource);
     if (section === 'recordings') {
-      if (getDrafts().length) await syncDrafts(token, generation, owner, authSource);
-      else await loadRecordings(token, generation, owner, authSource);
+      await loadRecordings(token, generation, owner, authSource);
     }
     if (section === 'materials') await loadMaterials(token, generation, owner, authSource);
-  }, [authSource, isCurrent, loadMaterials, loadRecordings, loadScores, syncDrafts, userId]);
+  }, [authSource, isCurrent, loadMaterials, loadRecordings, loadScores, userId]);
 
   useEffect(() => {
     const owner = authenticated && userId && authSource ? userId : null;
@@ -155,6 +121,7 @@ export function useMeArchive({ authenticated, authSource, userId, getAccessToken
     const identityKey = owner && source ? archiveIdentityKey({ authSource: source, userId: owner }) : null;
     const generation = ++generationRef.current;
     activeOwnerRef.current = identityKey;
+    uploadedRef.current.clear();
     queueMicrotask(async () => {
       if (!isCurrent(generation, owner, source)) return;
       if (!owner || !source) {
@@ -193,6 +160,19 @@ export function useMeArchive({ authenticated, authSource, userId, getAccessToken
     return () => { generationRef.current = generation + 1; activeOwnerRef.current = null; };
   }, [authenticated, authSource, isCurrent, loadMaterials, loadRecordings, loadScores, userId]);
 
+  /** 铸造入队成功：唱片区立刻出现"排队中"，待铸造里的这一行稍后移走（给"已提交"留一瞬确认）。 */
+  const markQueued = useCallback((recording: ArchiveRecording, queueId: string) => {
+    setScores((current) => (current.items.some((item) => item.queueId === queueId) ? current : {
+      ...current, resolved: true,
+      items: [{ id: queueId, queueId, status: 'pending', trackTitle: recording.track?.title ?? recording.title,
+        eventCount: recording.eventCount, failureKind: null, submittedAt: new Date().toISOString(),
+        mintMode: 'op_sponsored' }, ...current.items],
+    }));
+    window.setTimeout(() => setRecordings((current) => ({
+      ...current, items: current.items.filter((item) => item.key !== recording.key),
+    })), 1_200);
+  }, []);
+
   useScoreNftPolling({
     scoreNfts: scores.items, authenticated, userId, getAccessToken,
     onRefresh: (items) => {
@@ -216,5 +196,5 @@ export function useMeArchive({ authenticated, authSource, userId, getAccessToken
     },
   });
   const currentKey = userId && authSource ? archiveIdentityKey({ authSource, userId }) : null;
-  return { ownerId: ownerKey === currentKey ? userId : null, scores, recordings, materials, retry };
+  return { ownerId: ownerKey === currentKey ? userId : null, scores, recordings, materials, retry, markQueued };
 }
