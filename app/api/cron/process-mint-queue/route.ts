@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { verifyCronSecret } from '@/src/lib/auth/cron-auth';
 import { acquireOpLock, releaseOpLock } from '@/src/lib/chain/operator-lock';
@@ -6,6 +6,10 @@ import { tryConfirmMinting, trySendNew } from './steps';
 import { reconcileMaterialMints } from '@/src/lib/material-mint/server/reconcile/worker';
 import { safeMessage } from '@/src/lib/score-pack/redact';
 import { runScorePackCycle } from '../process-score-pack/cycle';
+import { runSelfMintBackground } from '@/src/lib/self-mint/server/background';
+
+// 与自付铸造的准备接口一致：响应之后还要给 ETH 唱片的后台恢复留时间。
+export const maxDuration = 60;
 
 /**
  * GET /api/cron/process-mint-queue
@@ -22,6 +26,9 @@ export async function GET(req: NextRequest) {
   if (!verifyCronSecret(req)) {
     return NextResponse.json({ error: '无效的 secret' }, { status: 401 });
   }
+
+  // ETH 唱片的卡单恢复放在响应之后跑，不占用 cron-job.org 的 30 秒等待。
+  after(() => runSelfMintBackground());
 
   const holder = `mint-queue-${randomUUID()}`;
   const deadline = Date.now() + 25_000;

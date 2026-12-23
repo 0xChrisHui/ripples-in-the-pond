@@ -42,6 +42,10 @@
 - `d3-force` / `d3-drag` / `d3-selection` — D3 子模块（Phase 6 B2.1 首页 sound-spheres 风格力导向布局；只装子模块约 30KB，不要全包 d3）
 - `@upstash/ratelimit` — Upstash 限流库，sliding window 算法（Phase 5 rate limiting 用）
 
+### 依赖安全补丁（P29 E02，2026-12-23）
+- `package.json` 的 `overrides` 只用来把间接依赖换到修好漏洞的版本，不是新增依赖。升级 Privy 或 Turbo 后重新跑 `npm audit --omit=dev`，上游已修复的条目应删掉。
+- `undici@5` 被换成 6.x（跨大版本）：只有 Turbo 带入的 `warp-isomorphic` 使用。
+
 ### 数据库
 - `@supabase/supabase-js` — Supabase 客户端
 - Supabase Free（PostgreSQL 托管）

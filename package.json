@@ -74,5 +74,18 @@
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5"
+  },
+  "overrides": {
+    "ws@8": "^8.23.0",
+    "ws@7": "^7.5.14",
+    "elliptic": "^6.6.1",
+    "form-data@3": "^3.0.5",
+    "form-data@4": "^4.0.6",
+    "axios": "^1.18.0",
+    "es-toolkit": "^1.53.1",
+    "postcss@8": "^8.5.23",
+    "semver@7": "^7.8.6",
+    "secp256k1": "^5.0.1",
+    "undici@5": "^6.24.0"
   }
 }

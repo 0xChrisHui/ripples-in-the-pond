@@ -27,7 +27,8 @@ async function verifyCronIntegration() {
   for (const mode of ['unauthorized','busy','confirmed','sent','unconfigured','idle','material-error','material-partial-error']) {
     const calls: string[] = [];
     const modules: Record<string, unknown> = {
-      'next/server': { NextResponse: Response }, crypto: { randomUUID: () => '隔离测试租约' },
+      'next/server': { NextResponse: Response, after: () => { calls.push('self-mint'); } },
+      '@/src/lib/self-mint/server/background': {}, crypto: { randomUUID: () => '隔离测试租约' },
       '@/src/lib/auth/cron-auth': { verifyCronSecret: () => mode !== 'unauthorized' },
       '@/src/lib/chain/operator-lock': { acquireOpLock: async () => mode !== 'busy', releaseOpLock: async () => { calls.push('release'); } },
       '../process-score-pack/cycle': {}, '@/src/lib/score-pack/redact': { safeMessage: (error: Error) => error.message },
@@ -44,6 +45,7 @@ async function verifyCronIntegration() {
       process: { env: mode === 'unconfigured' ? {} : { ETH_MATERIAL_DEPLOYMENT_BLOCK: '1' } }, console: { error() {} } });
     const response = await exports.GET!(new Request('http://localhost/api/cron/process-mint-queue'));
     assert.equal(calls.includes('material'), !['unauthorized','unconfigured'].includes(mode), mode);
+    assert.equal(calls.includes('self-mint'), mode !== 'unauthorized', 'ETH 唱片恢复只在通过鉴权后登记，且不受其它分支影响');
     assert.equal(calls.includes('release'), !['unauthorized','busy'].includes(mode), mode);
     assert.equal(response.status, mode === 'unauthorized' ? 401 : mode.startsWith('material-') ? 503 : 200, mode);
   }
