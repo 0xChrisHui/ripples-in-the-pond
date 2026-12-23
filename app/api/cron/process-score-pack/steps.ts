@@ -5,7 +5,8 @@ import { getAddress } from 'viem';
 import { getChainPublicClient } from '@/src/lib/chain/multichain/public-client';
 import { operatorWalletClient } from '@/src/lib/chain/operator-wallet';
 import { CHAIN_ID_NUM } from '@/src/lib/chain/chain-config';
-import { readOpened, readPackOpenedEvent, readScoreOwner } from '@/src/lib/score-pack/chain';
+import { isRpcOutage } from '@/src/lib/chain/broadcast/rpc-error';
+import { isVoucherDead, readOpened, readPackOpenedEvent, readScoreOwner } from '@/src/lib/score-pack/chain';
 import { getPackChainConfig, SCORE_PACK_OPENER_ABI } from '@/src/lib/score-pack/contract';
 import { transitionOrder, type PackOrderRow } from '@/src/lib/score-pack/orders';
 import { OP_MAX_ATTEMPTS, retryDelayMs, shouldAbandon } from '@/src/lib/score-pack/rules';
@@ -51,7 +52,7 @@ export async function reconcileOrder(order: PackOrderRow, nowMs = Date.now()): P
   if ((order.status === 'submitted_unknown' || order.status === 'confirming') && order.tx_hash) {
     const client = getChainPublicClient(order.chain_id);
     const receipt = await client.getTransactionReceipt({ hash: order.tx_hash as `0x${string}` })
-      .catch(() => null);
+      .catch((error) => { if (isRpcOutage(error)) throw error; return null; });
     if (receipt?.status === 'reverted') {
       await transitionOrder(order.id, order.status, 'reverted', {
         failure_code: 'TX_REVERTED', block_number: Number(receipt.blockNumber),
@@ -62,6 +63,12 @@ export async function reconcileOrder(order: PackOrderRow, nowMs = Date.now()): P
       && nowMs - Date.parse(order.created_at) > OP_RECEIPT_WAIT_MS) {
       await transitionOrder(order.id, 'submitted_unknown', 'unsent', { tx_hash: null });
       return 'requeued';
+    }
+    if (!receipt && order.mode === 'eth_self_paid' && order.voucher_deadline
+      && await isVoucherDead(cfg, tokenId, order.voucher_deadline)) {
+      // 用户自付的交易已丢失且凭证作废：释放占位，本人或新持有人都能重新开包。
+      await transitionOrder(order.id, order.status, 'abandoned', { failure_code: 'TX_DROPPED', locked_by: null });
+      return 'abandoned';
     }
     if (receipt && order.status === 'submitted_unknown') {
       await transitionOrder(order.id, 'submitted_unknown', 'confirming', { block_number: Number(receipt.blockNumber) });

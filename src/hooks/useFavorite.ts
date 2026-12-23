@@ -2,119 +2,107 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useAuth } from './useAuth';
+import { subscribeLoginDismiss } from '@/src/components/auth/LoginModal';
 import { saveScore } from '@/src/data/jam-source';
 import { fetchWithAuth } from '@/src/lib/fetch-with-auth';
 import { getDrafts, removeDraft } from '@/src/lib/draft-store';
 import { announceMintRecorded } from '@/src/lib/mint-notice';
+import {
+  favoriteKey, favoriteOutcome, readFavorite, statusAfter,
+  type FavoriteOutcome, type FavoriteStatus, type FavoriteStatusMap, type FavoriteTarget,
+} from './favorite/outcome';
 
-type FavoriteStatus = 'idle' | 'success';
+async function requestFavorite(token: string, target: FavoriteTarget): Promise<FavoriteOutcome> {
+  const res = await fetchWithAuth('/api/mint/material', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ tokenId: target.tokenId }),
+  });
+  const body: unknown = res.ok ? null : await res.json().catch(() => null);
+  const outcome = favoriteOutcome(res.status, body);
+  if (outcome === 'review' || outcome === 'failed') {
+    console.error('[favorite] 收藏未成功', { ...target, status: res.status, outcome, ts: new Date().toISOString() });
+  }
+  return outcome;
+}
+
+/** 收藏成功后顺带上传这首曲子的本机草稿；失败不影响收藏，草稿留在本机。 */
+async function uploadTrackDraft(token: string, trackId: string): Promise<void> {
+  const draft = getDrafts().find((item) => item.trackId === trackId);
+  if (!draft) return;
+  try {
+    await saveScore(token, {
+      clientDraftId: draft.clientDraftId,
+      trackId: draft.trackId,
+      eventsData: draft.eventsData,
+      createdAt: draft.createdAt,
+    });
+    removeDraft(draft.trackId, draft.clientDraftId);
+  } catch (err) {
+    console.warn('[favorite] 草稿上传失败，保留在本地', err);
+  }
+}
 
 /**
- * 爱心收藏 hook — 乐观更新（Phase 6 G0 用户决策：失败由 ops 兜底，不通知用户）
- *
- * 点击爱心 →
- *   未登录 → 触发 Privy 登录 → 登录成功后自动完成收藏
- *   已登录 → 立即变 success（红心）→ 后台并发 /api/mint/material
- *           失败时 console.error 完整日志，UI 不回退（memory: feedback/optimistic_ui_with_rollback）
- *           ops 通过 /api/health 的 mint_queue 失败统计 + 用户反馈兜底
+ * 爱心收藏 hook：点击立即显示已收藏，服务端没接受就退回并显示失败。
+ * 状态按曲目保存；未登录时记下点的是哪一首，关掉登录框即作废。
  */
 export function useFavorite(
   tokenId: number,
   trackId: string,
   onMinted?: (tokenId: number) => void,
 ) {
-  const { authenticated, openLoginModal, getAccessToken } = useAuth();
-  const [status, setStatus] = useState<FavoriteStatus>('idle');
-  const pendingRef = useRef(false);
+  const { authenticated, userId, openLoginModal, getAccessToken } = useAuth();
+  const [statuses, setStatuses] = useState<FavoriteStatusMap>({});
+  const pendingRef = useRef<FavoriteTarget | null>(null);
+  const inFlightRef = useRef<Set<string>>(new Set());
   const onMintedRef = useRef(onMinted);
   useEffect(() => { onMintedRef.current = onMinted; }, [onMinted]);
 
-  const doFavorite = useCallback(async () => {
-    // 乐观 UI：立即变红 + 通知 onMinted（不等后端）
-    setStatus('success');
-    onMintedRef.current?.(tokenId);
-
-    // 后台并发 fetch + 草稿上传，失败仅 console.error，UI 不回退
+  const doFavorite = useCallback(async (target: FavoriteTarget) => {
+    const key = favoriteKey(userId, target.trackId);
+    if (inFlightRef.current.has(key)) return;
+    inFlightRef.current.add(key);
+    const mark = (status: FavoriteStatus) => setStatuses((current) => ({ ...current, [key]: status }));
+    mark('success');
     try {
       const token = await getAccessToken();
-      if (!token) {
-        console.error('[favorite] 无法获取 token', {
-          tokenId, trackId, ts: new Date().toISOString(),
-        });
-        return;
-      }
-
-      const mintRes = await fetchWithAuth('/api/mint/material', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ tokenId }),
-      });
-
-      // 409 含两种语义：alreadyMinted = 已铸造过 / needsReview = 上次失败需人工
-      // 两种 UI 都不回退（用户决策），但 needsReview 必须 console.error 让 ops 看到
-      if (mintRes.status === 409) {
-        try {
-          const body = await mintRes.json();
-          if (body.needsReview) {
-            console.error('[favorite] 后端拒绝：上次铸造未完成需人工核查', {
-              tokenId, trackId, ts: new Date().toISOString(),
-            });
-          }
-        } catch { /* body 解析失败也不影响 UI */ }
-      } else if (!mintRes.ok) {
-        console.error('[favorite] 铸造请求失败', {
-          tokenId, trackId, status: mintRes.status,
-          ts: new Date().toISOString(),
-        });
-        return;
-      }
-
-      // 服务端已接受入队：右上角提示去「我的」查看（409 已收藏过则不重复提示）
-      if (mintRes.ok) announceMintRecorded();
-
-      // 草稿上传（如有）— 失败不影响收藏
-      const drafts = getDrafts();
-      const draft = drafts.find((d) => d.trackId === trackId);
-      if (draft) {
-        try {
-          await saveScore(token, {
-            clientDraftId: draft.clientDraftId,
-            trackId: draft.trackId,
-            eventsData: draft.eventsData,
-            createdAt: draft.createdAt,
-          });
-          removeDraft(draft.trackId, draft.clientDraftId);
-        } catch (err) {
-          console.warn('[favorite] 草稿上传失败，保留在本地', err);
-        }
-      }
+      if (!token) throw new Error('无法获取登录凭证');
+      const outcome = await requestFavorite(token, target);
+      mark(statusAfter(outcome));
+      if (outcome !== 'accepted' && outcome !== 'already') return;
+      onMintedRef.current?.(target.tokenId);
+      // 服务端已接受入队：右上角提示去「我的」查看（早就收藏过则不重复提示）
+      if (outcome === 'accepted') announceMintRecorded();
+      await uploadTrackDraft(token, target.trackId);
     } catch (err) {
-      console.error('[favorite] 收藏后台调用失败', {
-        tokenId, trackId, err,
-        ts: new Date().toISOString(),
-      });
+      console.error('[favorite] 收藏请求失败', { ...target, err, ts: new Date().toISOString() });
+      mark('failed');
+    } finally {
+      inFlightRef.current.delete(key);
     }
-  }, [getAccessToken, tokenId, trackId]);
+  }, [getAccessToken, userId]);
 
-  // 登录成功后自动完成收藏（推到 microtask，避免 effect 同步 setState）
+  // 关掉登录框 = 放弃这次收藏，之后再登录不会自动收藏
+  useEffect(() => subscribeLoginDismiss(() => { pendingRef.current = null; }), []);
+
+  // 登录成功后完成点击时那一首的收藏（推到 microtask，避免 effect 同步 setState）
   useEffect(() => {
-    if (authenticated && pendingRef.current) {
-      pendingRef.current = false;
-      queueMicrotask(doFavorite);
-    }
+    const target = pendingRef.current;
+    if (!authenticated || !target) return;
+    pendingRef.current = null;
+    queueMicrotask(() => { void doFavorite(target); });
   }, [authenticated, doFavorite]);
 
   const favorite = useCallback(() => {
+    const target = { tokenId, trackId };
     if (!authenticated) {
-      pendingRef.current = true;
+      pendingRef.current = target;
       openLoginModal();
       return;
     }
-    doFavorite();
-  }, [authenticated, openLoginModal, doFavorite]);
+    void doFavorite(target);
+  }, [authenticated, openLoginModal, doFavorite, tokenId, trackId]);
 
-  return { status, favorite };
+  return { status: readFavorite(statuses, userId, trackId), favorite };
 }

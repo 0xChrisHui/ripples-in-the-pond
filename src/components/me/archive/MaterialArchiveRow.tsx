@@ -2,15 +2,16 @@
 
 import { useTranslations } from 'next-intl';
 import { usePlayer } from '@/src/components/player/PlayerProvider';
+import { useTrackTitle } from '@/src/i18n/content/use-track-title';
 import type { OwnedNFT } from '@/src/types/tracks';
 
 /** 收藏行本身就是播放按钮，不再增加第二个“试听”入口。 */
 export default function MaterialArchiveRow({ nft }: { nft: OwnedNFT }) {
-  const t = useTranslations('me.material');
+  const t = useTranslations('me.material'), trackTitle = useTrackTitle();
   const { toggle, playing, currentTrack, previewId } = usePlayer();
   const track = nft.track ?? null;
   const isPlaying = Boolean(track && playing && !previewId && currentTrack?.id === track.id);
-  const title = track?.title ?? t('processing');
+  const title = track ? trackTitle(track.title) : t('processing');
 
   return (
     <button type="button" className="me-archive-row me-archive-row--favorite"

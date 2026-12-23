@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as viem from 'viem';
 import { optimism } from 'viem/chains';
 import { loadOfflineModule } from '../../p14-j/offline-module';
+import * as rpcErrors from '../../../src/lib/chain/broadcast/rpc-error';
 import * as protocol from '../../../src/lib/chain/broadcast/protocol';
 
 // 用真实广播协议跑真实 send.ts，只替换数据库、钱包和时钟。
@@ -68,7 +69,7 @@ async function runConfirm(rpcError: { code: number; message: string }, minutesSi
     { request: async () => { throw rpcError; } }, { retryCount: 0 }) });
   const { confirmAtomic } = loadOfflineModule<{ confirmAtomic(r: object, o: string): Promise<string> }>(
     'app/api/cron/process-score-queue/atomic/confirm.ts', {
-      viem,
+      viem, '@/src/lib/chain/broadcast/rpc-error': rpcErrors,
       '@/src/lib/chain/public-client': { publicClient: {
         getTransactionReceipt: async () => ({ status: 'success', blockNumber: 1n, logs: [] }),
         getTransaction: async () => ({ to: '0x', input: '0x' }),

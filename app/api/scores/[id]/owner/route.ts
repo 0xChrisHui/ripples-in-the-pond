@@ -1,3 +1,4 @@
+import { safeMessage } from '@/src/lib/score-pack/redact';
 import { NextResponse } from 'next/server';
 import { getLegacyScoreOwner } from '@/src/data/score-fallback';
 import { LEGACY_SCORE_EXPLORER } from '@/src/data/score/legacy-identity';
@@ -21,7 +22,7 @@ export async function GET(_request: Request, { params }: Context) {
       : 'public, s-maxage=5, stale-while-revalidate=15');
     return response;
   } catch (error) {
-    console.error('[score-owner] ownerOf unavailable:', tokenId, error);
+    console.error('[score-owner] ownerOf unavailable:', tokenId, safeMessage(error));
     return NextResponse.json({ owner: null, href: null }, {
       status: 503, headers: { 'Cache-Control': 'no-store' },
     });

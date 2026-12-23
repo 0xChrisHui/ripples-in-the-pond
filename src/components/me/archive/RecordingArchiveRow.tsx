@@ -25,7 +25,12 @@ type Props = {
   recording: ArchiveRecording; index: number;
   /** 入队成功（带队列号）或结果未知但乐观成功（不带）时通知页面刷新。 */
   onQueued: (recording: ArchiveRecording, queueId?: string) => void;
+  onReupload: () => void;
 };
+
+const PROBLEM_COPY = {
+  failed: 'uploadFailed', tooLarge: 'uploadTooLarge', expired: 'uploadExpired', rejected: 'uploadRejected',
+} as const;
 
 function remainingLabel(expiresAt: string, now: number): { clock: string | null; urgent: boolean; expired: boolean } {
   const remaining = new Date(expiresAt).getTime() - now;
@@ -40,7 +45,7 @@ function remainingLabel(expiresAt: string, now: number): { clock: string | null;
   return { clock, urgent: remaining <= 60 * 60 * 1000, expired: false };
 }
 
-export default function RecordingArchiveRow({ recording, index, onQueued }: Props) {
+export default function RecordingArchiveRow({ recording, index, onQueued, onReupload }: Props) {
   const t = useTranslations('me.recording');
   const msgText = useMsg();
   const serverText = useServerText();
@@ -147,7 +152,7 @@ export default function RecordingArchiveRow({ recording, index, onQueued }: Prop
 
   const busy = selfMintBusy || packWaiting || mintState === 'queued';
   // 已登录时本机录音一定在自动上传；只有失败才是"仅在本机"
-  const localState = t(recording.uploadFailed ? 'uploadFailed' : 'saving');
+  const localState = t(recording.uploadProblem ? PROBLEM_COPY[recording.uploadProblem] : 'saving');
   const title = recording.label ? msgText(recording.label) : recording.title;
   const expiry = remainingLabel(recording.expiresAt, now);
   useEffect(() => {
@@ -199,7 +204,11 @@ export default function RecordingArchiveRow({ recording, index, onQueued }: Prop
             </button>
           )}
         </div>
-      ) : null}
+      ) : recording.uploadProblem === 'failed' && (
+        <div className="me-archive-row__actions">
+          <button type="button" onClick={onReupload}>{t('reupload')}</button>
+        </div>
+      )}
     </article>
   );
 }

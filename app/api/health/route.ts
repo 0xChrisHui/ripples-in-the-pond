@@ -5,6 +5,7 @@ import { publicClient } from '@/src/lib/chain/operator-wallet';
 import { getLockProvider } from '@/src/lib/chain/operator-lock';
 import { formatEther } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { SCORE_STATUSES } from '@/src/types/jam';
 import type { HealthResponse } from '@/src/types/tracks';
 import { getWalletRecipeHealth } from '@/src/lib/health/wallet-recipe-health';
 
@@ -63,14 +64,14 @@ export async function GET(req: NextRequest) {
     result.pendingJobs = mintPending ?? 0;
 
     // 4. score_nft_queue 状态分布
-    const { data: scoreRows, error: scoreQueueError } = await supabaseAdmin
-      .from('score_nft_queue')
-      .select('status');
-    const dist: Record<string, number> = {};
-    for (const r of scoreRows ?? []) {
-      dist[r.status] = (dist[r.status] ?? 0) + 1;
+    const counts = await Promise.all(SCORE_STATUSES.map(async (status) => {
+      const { count, error } = await supabaseAdmin.from('score_nft_queue')
+        .select('id', { count: 'exact', head: true }).eq('status', status);
+      return error || count == null ? null : [status, count] as const;
+    }));
+    if (counts.every((item) => item !== null)) {
+      result.scoreQueue = Object.fromEntries(counts.filter(([, count]) => count > 0));
     }
-    if (!scoreQueueError && scoreRows) result.scoreQueue = dist;
     const { count: scoreManualReview } = await supabaseAdmin
       .from('score_nft_queue')
       .select('id', { count: 'exact', head: true })

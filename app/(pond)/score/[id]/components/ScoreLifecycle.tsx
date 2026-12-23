@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useLocaleSwitch } from '@/src/i18n/LocaleProvider';
+import { useTrackTitle } from '@/src/i18n/content/use-track-title';
 import { HTML_LANG } from '@/src/i18n/locale';
 import RecordAnchor from '@/src/components/p11/RecordAnchor';
 import ScoreIdentity from './hero/ScoreIdentity';
@@ -27,7 +28,7 @@ function failureKey(score: ScoreFailedData) {
 }
 
 export default function ScoreLifecycle({ score, network }: Props) {
-  const t = useTranslations('score');
+  const t = useTranslations('score'), trackTitle = useTrackTitle();
   const router = useRouter();
   const { locale } = useLocaleSwitch();
   const scoreOrigin = useScoreOrigin();
@@ -40,7 +41,8 @@ export default function ScoreLifecycle({ score, network }: Props) {
   useScoreLifecyclePolling(processing && !listening);
   const bootstrap = score.state === 'processing' ? score.playbackBootstrap : null;
   const snapshotUnavailable = !processing && score.publicFailure === 'snapshot_unavailable';
-  const title = score.tokenId == null ? t('inProgressTitle') : `Ripples #${score.tokenId}`;
+  const title = score.tokenId != null ? `Ripples #${score.tokenId}`
+    : t(processing ? 'inProgressTitle' : 'unfinishedTitle');
   const multichain = Boolean(score.tokenId && score.chainId && score.contractAddress);
   const canonicalPath = multichain
     ? buildScoreRoute(score.chainId!, score.contractAddress!, score.tokenId!)
@@ -52,7 +54,7 @@ export default function ScoreLifecycle({ score, network }: Props) {
     ? t('detail.processing')
     : snapshotUnavailable
       ? t('detail.snapshotUnavailable')
-      : t('detail.failed');
+      : t(score.publicFailure === 'queue_failed' ? 'detail.queueFailed' : 'detail.failed');
   return (
     <main
       className="score-pond-page score-pond-page--lifecycle"
@@ -62,7 +64,7 @@ export default function ScoreLifecycle({ score, network }: Props) {
       lang={HTML_LANG[locale]}
     >
       <section className="score-pond-page__hero">
-        <ScoreIdentity title={title} subtitle={score.trackTitle === title ? undefined : score.trackTitle}
+        <ScoreIdentity title={title} subtitle={score.trackTitle === title ? undefined : trackTitle(score.trackTitle)}
           network={network} status={processing ? 'processing' : snapshotUnavailable ? 'degraded' : 'failed'} tokenId={score.tokenId} />
         <div className="score-pond-page__anchor" data-pond-ui="true">
           {bootstrap ? (
@@ -77,6 +79,7 @@ export default function ScoreLifecycle({ score, network }: Props) {
               statusText={statusText}
               detailText={detail}
               disabled={processing}
+              errorActionLabel={t('recheckStatus')}
             />
           )}
           {bootstrap && <p className="score-lifecycle__note">{detail}</p>}

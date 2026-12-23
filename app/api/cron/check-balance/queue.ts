@@ -24,6 +24,30 @@ export async function inspectQueue(table: 'mint_queue' | 'score_nft_queue', stat
   return pending.count;
 }
 
+const SELF_PAID = [
+  { table: 'score_self_mint_orders', label: '以太坊唱片',
+    active: ['preparing_assets', 'submitted', 'confirming', 'manual_review'] },
+  { table: 'material_mint_orders', label: '以太坊原曲', active: ['sending', 'unknown', 'submitted', 'confirming'] },
+  { table: 'score_pack_orders', label: '唱片开包', active: ['queued', 'unsent', 'submitted_unknown', 'confirming'] },
+] as const;
+
+/** 用户自付与开包订单：一小时还没走完（含待核对）就要让人知道。 */
+export async function inspectSelfPaid(notices: Notice[]) {
+  const cutoff = new Date(Date.now() - 3_600_000).toISOString();
+  await Promise.all(SELF_PAID.map(async ({ table, label, active }) => {
+    const { count, error } = await supabaseAdmin.from(table).select('*', { count: 'exact', head: true })
+      .in('status', active).lt('created_at', cutoff);
+    if (error || count == null) throw Error('自付订单读取失败');
+    if (count) notices.push({ queue: table, kind: 'stuck', message: `${label}有 ${count} 单超过一小时未完成` });
+  }));
+}
+
+/** 顺带清理过期草稿标记与已过期的登录黑名单；迁移 072 未执行时返回错误，由巡检提示。 */
+export async function cleanupExpired() {
+  const { error } = await supabaseAdmin.rpc('cleanup_expired_records');
+  if (error) throw error;
+}
+
 export async function manualSummary(notices: Notice[]) {
   const rows = await supabaseAdmin.from('score_nft_queue').select('id', { count: 'exact' })
     .eq('status', 'failed').eq('failure_kind', 'manual_review').order('updated_at', { ascending: false }).limit(10);

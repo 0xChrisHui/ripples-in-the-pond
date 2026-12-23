@@ -4,7 +4,7 @@ import { getDrafts } from '@/src/lib/draft-store';
 import { recordingsFrom, type ArchiveRecording } from '../archive-data';
 import { writeArchiveCache, type ArchiveIdentity } from '../archive-cache';
 import { loadingPhase, type ArchiveSlice } from '../archive-state';
-import { syncLocalDrafts } from '../draft-sync';
+import { syncLocalDrafts, type DraftSyncResult } from '../draft-sync';
 
 type Context = {
   token: string;
@@ -44,12 +44,12 @@ export async function loadRecordingsSection(ctx: Context): Promise<void> {
       ...current, items: replaceLocal(current.items, `local-${draft.trackId}`, row),
     }));
   }) : null;
-  const apply = (server: Awaited<ReturnType<typeof fetchMyScores>>, failed?: Set<string>) => {
+  const apply = (server: Awaited<ReturnType<typeof fetchMyScores>>, failures?: DraftSyncResult['failures']) => {
     writeArchiveCache(identity, 'recordings', SOURCE, recordingsFrom(server, []));
     const remoteIds = new Set(server.map((score) => score.id));
     for (const [key, row] of uploaded) if (row.pendingScoreId && remoteIds.has(row.pendingScoreId)) uploaded.delete(key);
     setRecordings({
-      items: recordingsFrom(server, getDrafts(), failed, [...uploaded.values()]),
+      items: recordingsFrom(server, getDrafts(), failures, [...uploaded.values()]),
       phase: 'ready', error: null, resolved: true,
     });
   };
@@ -67,10 +67,13 @@ export async function loadRecordingsSection(ctx: Context): Promise<void> {
   if (!active()) return;
   try {
     // 没有新上传时，第一次读到的列表本来就是准的；只补上"上传失败"标记
-    apply(result.uploaded.length || !server ? await fetchMyScores(token) : server, result.failedIds);
+    apply(result.uploaded.length || !server ? await fetchMyScores(token) : server, result.failures);
   } catch (error) {
+    // 列表读不到时也要把本机行的失败原因标上，否则会一直显示“正在保存”
+    const local = recordingsFrom([], getDrafts(), result.failures);
     if (active()) setRecordings((current) => ({
       ...current, phase: 'error', error: message(error),
+      items: current.items.map((item) => local.find((row) => row.key === item.key) ?? item),
     }));
   }
 }

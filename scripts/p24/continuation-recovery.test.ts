@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadOfflineModule } from '../p14-j/offline-module';
 import * as wait from '../../src/lib/permanent-core/permanent-wait';
+import * as redaction from '../../src/lib/score-pack/redact';
 import type { ScoreMintQueueRow, ScoreMintStatus } from '../../src/types/score-mint';
 import { memoryDb, scoreRow } from './continuation/fixture';
 
@@ -13,7 +14,7 @@ function setup() {
     processOrder(row: ScoreMintQueueRow, owner: string, step: () => Promise<ScoreMintStatus>, keepLease?: boolean): Promise<{ result: string }>;
   }>('app/api/cron/process-score-queue/process-order.ts', {
     '@/src/lib/supabase': { supabaseAdmin: db }, '@/src/lib/alerts/once': { notifyOnce: async () => true },
-    '@/src/lib/permanent-core/permanent-wait': wait,
+    '@/src/lib/permanent-core/permanent-wait': wait, '@/src/lib/score-pack/redact': redaction,
   }, { Date: class extends Date { static now() { return time; } constructor(value?: string | number) { super(value ?? time); } }, console: { error() {} } });
   return { db, job, processOrder, advance(ms: number) { time += ms; } };
 }

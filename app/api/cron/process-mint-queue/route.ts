@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json({ ...(primary ?? { result: 'idle', processed: 0 }), scorePack });
   } catch (err) {
-    console.error('[mint-queue] error:', err);
+    console.error('[mint-queue] error:', safeMessage(err));
     return NextResponse.json(
       { error: '处理失败' },
       { status: 500 },

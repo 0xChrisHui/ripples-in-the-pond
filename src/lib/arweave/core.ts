@@ -156,3 +156,22 @@ export async function getTurboUploadBudget(
     itemCostsWinc: costs.map((item) => item.winc),
   };
 }
+
+/** 上传还没开始就失败：确定没有产生任何永久文件，可以放心稍后重试。 */
+export class UploadNotStartedError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'UploadNotStartedError';
+  }
+}
+
+/** 写入“上传中”之前调用：欠费或上传服务不可用时提前退出，避免落入结果未知而转人工。 */
+export async function assertUploadFunded(bytes: number): Promise<void> {
+  try {
+    await getTurboUploadBudget([bytes]);
+  } catch (error) {
+    throw new UploadNotStartedError(
+      `上传尚未开始：${error instanceof Error ? error.message : String(error)}`, { cause: error },
+    );
+  }
+}

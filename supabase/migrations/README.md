@@ -82,6 +82,23 @@ Migration 文件按 **Phase** 分子目录（目录文件数 ≤ 8 硬线触发�
 - `053–057` — OP/ETH 共享占用、Ethereum 自付订单、永久素材状态机、链上对账与 hash 恢复
 - `058_score_token_counters.sql` — 按 `chainId + contract` 独立预留 Token ID；2026-09-26 已在当前 P16 数据库执行并登记，Sepolia 从 `#12` 安全续接
 
+### Phase 17 / 22 / 23 / 26
+
+- `phase-17/059–062` — Ethereum 原曲订单、签发、状态迁移与 OP 合约快照
+- `phase-22/063–064` — 开包订单与每日额度锁
+- `phase-23/064_atomic_score_issuance.sql` — OP 唱片一步发行
+- `phase-26/065–069` — 凭证截止时间、快照版本、自付额度、回声上传撤销、空投发布
+
+> `064` 有两个文件（P22 与 P23 各一），是并行开发留下的重号，两者互不依赖，均已执行；**不要改名**，按上面目录区分。
+
+### Phase 29（`phase-29/`）
+
+- `070_self_mint_recovery.sql` — 自付唱片：关页、过期、回滚后可恢复，放弃后草稿延长
+- `071_material_reconcile_fairness.sql` — 自付原曲：公平轮转，凭证过期未用即释放
+- `072_draft_expiry_and_cleanup.sql` — 过期草稿不能铸造；定期清理
+
+> P29 必须**先执行迁移、再上线代码**；旧代码与新函数兼容。2026-12-22 已在隔离 PostgreSQL 17.12 从 001 起整链执行并通过专项（`scripts/p29/postgres/cases.sql`），尚未在生产执行。
+
 ## 新人第一次建库
 
 在 Supabase Dashboard → SQL Editor 按下列顺序执行。不得用
@@ -104,6 +121,11 @@ phase-15/051
 phase-15/052
 phase-16/053–058
 phase-17/059–062
+phase-22/063
+phase-22/064_score_pack_quota_lock
+phase-23/064_atomic_score_issuance
+phase-26/065–069
+phase-29/070–072
 ```
 
 新空库可以按 Phase 分事务执行并逐批 read-back。对非空库不得重放整链：

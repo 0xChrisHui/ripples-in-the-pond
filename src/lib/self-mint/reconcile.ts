@@ -48,7 +48,8 @@ async function findRedeemEvent(row: SelfMintOrderRow, receiptBlock?: bigint) {
 type AuthorizationOrder = Pick<SelfMintOrderRow, 'chain_id' | 'score_contract' | 'order_id' | 'voucher_deadline'>;
 
 export async function hasExpiredUnusedAuthorization(row: AuthorizationOrder): Promise<boolean> {
-  if (row.voucher_deadline == null) return false;
+  // 本机时间都没到截止点时不必查链；最终判定仍只认链上时间。
+  if (row.voucher_deadline == null || Date.now() < row.voucher_deadline * 1000) return false;
   const client = getChainPublicClient(row.chain_id);
   const block = await client.getBlock({ blockTag: 'finalized' });
   // 截止时间当秒仍可兑现。凭证过期与订单未兑现必须由同一个最终确认区块证明。
@@ -84,6 +85,8 @@ export async function inspectSelfMintOrder(row: SelfMintOrderRow) {
       }
       return { state: 'pending' as const };
     }
+    // 没有回执：钱包里取消、关页或交易丢失。凭证过期且最终确认区块上未兑现，才能放心收口。
+    if (await hasExpiredUnusedAuthorization(row)) return { state: 'expired' as const };
     if (attemptTimedOut(row)) return { state: 'uncertain' as const, reason: '发送窗口结束但链上没有 orderId 映射' };
     return { state: 'pending' as const };
   }

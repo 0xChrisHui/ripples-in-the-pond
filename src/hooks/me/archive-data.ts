@@ -1,6 +1,7 @@
 import type { Draft } from '@/src/lib/draft-store';
 import { DRAFT_TTL_MS } from '@/src/lib/constants';
 import { msg, type Msg } from '@/src/i18n/msg';
+import type { UploadProblem } from '@/src/hooks/jam/upload-problem';
 import type { KeyEvent, MyScoresResponse, SaveScoreResponse } from '@/src/types/jam';
 import type { OwnedNFT, Track } from '@/src/types/tracks';
 import { toPlayerTrack } from '@/src/lib/music-catalog/player-adapter';
@@ -20,7 +21,8 @@ export type ArchiveRecording = {
   events?: KeyEvent[];
   eventCount: number;
   packWanted?: boolean;
-  uploadFailed?: boolean;
+  /** 本机录音没传上去的原因；没有值表示还在上传 */
+  uploadProblem?: UploadProblem;
   awaitingRefresh?: boolean;
   /** 显示用标题（随语言切换）；title 保留中文原值供缓存与旧逻辑使用 */
   label?: Msg;
@@ -49,13 +51,14 @@ export function uploadedRecording(
 export function recordingsFrom(
   server: MyScoresResponse['scores'],
   drafts: Draft[],
-  failedUploads = new Set<string>(),
+  failures: ReadonlyMap<string, UploadProblem> = new Map(),
   uploaded: ArchiveRecording[] = [],
 ): ArchiveRecording[] {
   const remote = server.map((score) => ({
     key: `server-${score.id}`,
     title: `${score.track.title} · 第 ${score.seq} 次录音`,
-    label: msg('me.recording.remote', { track: score.track.title, seq: score.seq }),
+    // 原曲标题是编号，要带上“原曲”才看得懂
+    label: msg(/^\d+$/.test(score.track.title) ? 'me.recording.remoteNumbered' : 'me.recording.remote', { track: score.track.title, seq: score.seq }),
     createdAt: score.createdAt,
     expiresAt: score.expiresAt,
     pendingScoreId: score.id,
@@ -75,7 +78,7 @@ export function recordingsFrom(
     createdAt: draft.createdAt,
     expiresAt: new Date(new Date(draft.createdAt).getTime() + DRAFT_TTL_MS).toISOString(),
     eventCount: draft.eventsData.length,
-    uploadFailed: failedUploads.has(draft.clientDraftId),
+    uploadProblem: failures.get(draft.clientDraftId),
   }));
   return [...remote, ...waiting, ...local];
 }

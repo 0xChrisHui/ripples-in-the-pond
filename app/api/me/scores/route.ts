@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/src/lib/supabase';
 import { authenticateRequest } from '@/src/lib/auth/middleware';
+import { fetchAllRows } from '@/src/lib/performance/fetch-all-rows';
 import { ServerTiming } from '@/src/lib/performance/server-timing';
 import type { KeyEvent, MyScoresResponse } from '@/src/types/jam';
 import type { Track } from '@/src/types/tracks';
@@ -79,15 +80,15 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
 
     // 序号：按用户该 track 的所有历史草稿数（含 expired）
-    const { data: allScores } = await timing.measure('db', () => (
+    const allScores = await timing.measure('db', () => fetchAllRows((from, to) => (
       supabaseAdmin
         .from('pending_scores')
         .select('track_id')
-        .eq('user_id', auth.userId)
-    ));
+        .eq('user_id', auth.userId).order('id').range(from, to)
+    )));
 
     const trackCounts = new Map<string, number>();
-    for (const s of allScores ?? []) {
+    for (const s of allScores) {
       trackCounts.set(s.track_id, (trackCounts.get(s.track_id) ?? 0) + 1);
     }
 

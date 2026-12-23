@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { advanceEclipseMix, blendEclipseMix, clearPlaybackFocus, resetEclipseMix,
   setPlaybackFocus } from '../../../pond-gl-test3/focus/playback-focus';
-import { circlePlayback, circlePose, type CircleFrame } from './circle-state';
+import { circleIdle, circlePlayback, circlePose, type CircleFrame } from './circle-state';
 import { advanceCircleSpring, createCircleMotion, stepCircleMotion, type CircleMotion } from './circle-motion';
 import { getScenePresence } from '../../../pond-shell/motion/scene-presence';
 import { advanceCircleHover } from '../../../pond-gl-test3/eclipse-base/eclipse-motion';
@@ -13,22 +13,24 @@ const rgb = (color: string): [number, number, number] => [1, 3, 5].map(offset =>
 
 /** DOM锚点只在布局变化时测量；逐帧更新共用pose，不用React刷新动画。 */
 export function useTrackCircle(anchor: RefObject<HTMLElement | null>, trackId: string, phase: string,
-  owns: boolean, degraded: boolean, color: string, importance: number) {
+  owns: boolean, active: boolean, degraded: boolean, color: string, importance: number) {
   const frame = useRef<CircleFrame>({ x: 0, y: 0, radius: 0, diameter: 0, dx: 0, dy: 0,
     mix: 0, time: 0, visible: false, width: 1, height: 1, reduced: false, color: rgb(color),
     hover: 0, hovered: false, presence: 0, importance, seed: lifeSeeds(trackId)[4] * Math.PI * 2 });
   const movement = useRef<CircleMotion | null>(null);
   const centre = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
   const syncLayout = useRef<(() => void) | null>(null);
-  const inputs = useRef({ phase, degraded, trackId, color: rgb(color), importance, owns });
+  const wake = useRef<(() => void) | null>(null);
+  const inputs = useRef({ phase, degraded, trackId, color: rgb(color), importance, owns, active });
   useLayoutEffect(() => {
     if (inputs.current.owns && !owns) {
       clearPlaybackFocus(); resetEclipseMix(); document.body.style.removeProperty('--pond-eclipse-mix');
     }
-    inputs.current = { phase, degraded, trackId, color: rgb(color), importance, owns };
+    inputs.current = { phase, degraded, trackId, color: rgb(color), importance, owns, active };
     if (!owns) frame.current.hovered = false;
     syncLayout.current?.();
-  }, [color, degraded, importance, owns, phase, trackId]);
+    if (active) wake.current?.();
+  }, [active, color, degraded, importance, owns, phase, trackId]);
   useLayoutEffect(() => {
     const root = anchor.current;
     if (!root) return;
@@ -55,9 +57,10 @@ export function useTrackCircle(anchor: RefObject<HTMLElement | null>, trackId: s
     // 换曲布局提交后、浏览器绘制前补偿位置，日食SVG也不能先跳一帧。
     syncLayout.current = () => { measure(); if (frameState.diameter > 0) writePosition(frameState.x, frameState.y, frameState.radius); };
     const resetClock = () => { last = performance.now(); };
-    const observer = new ResizeObserver(measure); observer.observe(root);
-    window.addEventListener('scroll', measure, { passive: true });
-    window.addEventListener('resize', measure);
+    const measureLive = () => { if (raf) measure(); }; // 停下期间不测量，恢复时统一重测
+    const observer = new ResizeObserver(measureLive); observer.observe(root);
+    window.addEventListener('scroll', measureLive, { passive: true });
+    window.addEventListener('resize', measureLive);
     document.addEventListener('visibilitychange', resetClock);
     const tick = (now: number) => {
       if (inputs.current.degraded && now - last < 33) { raf = requestAnimationFrame(tick); return; }
@@ -75,7 +78,11 @@ export function useTrackCircle(anchor: RefObject<HTMLElement | null>, trackId: s
         if (!reduced) stepCircleMotion(motion, elapsed / 1000);
       }
       frameState.hover = advanceCircleHover(frameState.hover, frameState.hovered && currentOwns, elapsed, reduced);
-      if (rect.width <= 0) { frameState.visible = false; raf = requestAnimationFrame(tick); return; }
+      if (rect.width <= 0) {
+        frameState.visible = false;
+        raf = circleIdle(inputs.current.active, presence, mix) ? 0 : requestAnimationFrame(tick);
+        return;
+      }
       // 布局因文字变长而移动时，也保留屏幕位置和速度；滚动仍直接随页面移动。
       const cx = advanceCircleSpring(anchorCentre.x, anchorCentre.vx, rect.left + rect.width / 2 + scrollX, elapsed / 1000, 4);
       const cy = advanceCircleSpring(anchorCentre.y, anchorCentre.vy, rect.top + rect.height / 2 + scrollY, elapsed / 1000, 4);
@@ -108,16 +115,23 @@ export function useTrackCircle(anchor: RefObject<HTMLElement | null>, trackId: s
       root.dataset.circleColor = frameState.color.map(value => value.toFixed(5)).join(',');
       root.dataset.circleHover = frameState.hover.toFixed(3);
       root.dataset.circlePresence = presence.toFixed(3);
-      raf = requestAnimationFrame(tick);
+      raf = circleIdle(inputs.current.active, presence, mix) ? 0 : requestAnimationFrame(tick);
+    };
+    // 离开曲目页后循环停下；回来从停下的时刻接着走，锚点直接对齐新布局，不补时间、不滑动。
+    wake.current = () => {
+      if (raf) return;
+      measure(); resetClock();
+      Object.assign(anchorCentre, { x: rect.left + rect.width / 2 + scrollX, y: rect.top + rect.height / 2 + scrollY, vx: 0, vy: 0 });
+      tick(performance.now());
     };
     // 回到页面时在绘制前恢复原来的位置、颜色和运动进度，备用圆也复用同一帧。
     tick(performance.now());
     return () => {
       cancelAnimationFrame(raf); observer.disconnect();
-      window.removeEventListener('scroll', measure); window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measureLive); window.removeEventListener('resize', measureLive);
       document.removeEventListener('visibilitychange', resetClock);
       frameState.visible = false;
-      syncLayout.current = null;
+      syncLayout.current = null; wake.current = null;
       if (inputs.current.owns) { clearPlaybackFocus(); resetEclipseMix(); document.body.style.removeProperty('--pond-eclipse-mix'); }
     };
   }, [anchor]);

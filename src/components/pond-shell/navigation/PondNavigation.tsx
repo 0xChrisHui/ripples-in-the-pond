@@ -25,7 +25,7 @@ export default function PondNavigation({ showTracks = false }: { showTracks?: bo
   usePondNavigationWarmup();
   return <nav className="pond-page-navigation" aria-label="主导航">
     <PondRouteLink href="/artist">艺术家</PondRouteLink>
-    {showTracks && <PondRouteLink href="/lens">详情</PondRouteLink>}
+    {showTracks && <PondRouteLink href="/lens">曲目</PondRouteLink>}
     <LoginButton />
   </nav>;
 }

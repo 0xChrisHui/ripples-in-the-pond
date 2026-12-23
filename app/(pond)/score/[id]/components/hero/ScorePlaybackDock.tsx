@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import PlaybackSeekBar from '@/src/components/common/PlaybackSeekBar';
 import type { UseScorePlaybackResult } from '@/src/features/score-playback/types';
-import { timeLabel, usePerformPlayback } from './use-perform-playback';
+import ScoreProgress from './ScoreProgress';
+import { usePerformPlayback } from './use-perform-playback';
 
 /**
  * 首屏播放条滚出视口（向下读档案，或矮屏幕本来就在折线以下）时，
@@ -38,16 +38,7 @@ export default function ScorePlaybackDock({ playback }: { playback: UseScorePlay
             <path d={playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 4.5v15l12-7.5z'} />
           </svg>
         </button>
-        <span>{timeLabel(playback.positionMs)}</span>
-        <PlaybackSeekBar
-          className="score-record-anchor__progress"
-          value={playback.positionMs}
-          duration={playback.durationMs}
-          onSeek={playback.seek}
-          formatValue={timeLabel}
-          disabled={playback.state === 'loading' || playback.state === 'error'}
-        />
-        <span>{timeLabel(playback.durationMs)}</span>
+        <ScoreProgress playback={playback} />
       </div>
     </div>
   );

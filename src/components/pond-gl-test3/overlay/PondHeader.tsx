@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import LoginButton from '@/src/components/auth/LoginButton';
@@ -45,6 +45,7 @@ export default function PondHeader() {
   const transition = usePondTransition();
   const home = transition ? transition.transaction.interactiveOwner === 'home' : isHomePath(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const t = useTranslations('nav');
   const tc = useTranslations('common');
   usePondNavigationWarmup();
@@ -57,8 +58,15 @@ export default function PondHeader() {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenuOpen(false);
     };
+    const closeOnOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenuOpen(false);
+    };
     window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
+    window.addEventListener('pointerdown', closeOnOutside, true);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('pointerdown', closeOnOutside, true);
+    };
   }, [menuOpen]);
 
   return (
@@ -88,7 +96,7 @@ export default function PondHeader() {
         <LoginButton />
       </nav>
 
-      <div className="pointer-events-auto relative md:hidden">
+      <div ref={menuRef} className="pointer-events-auto relative md:hidden">
         <button
           type="button"
           aria-expanded={menuOpen}

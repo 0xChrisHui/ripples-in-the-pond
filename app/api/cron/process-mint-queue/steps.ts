@@ -13,6 +13,7 @@ import {
   MATERIAL_NFT_ADDRESS,
   MATERIAL_NFT_ABI,
 } from '@/src/lib/chain/contracts';
+import { isRpcOutage } from '@/src/lib/chain/broadcast/rpc-error';
 import { markFailed, markSuccess, resetToPending } from './steps-helpers';
 
 /**
@@ -83,13 +84,14 @@ export async function tryConfirmMinting() {
     // 链上 revert → 安全回退重试（tx 已结束，重新跑不会双重 mint）
     await resetToPending(job.id, job.retry_count, job.tx_hash);
     return { result: 'chain_failed', jobId: job.id };
-  } catch {
+  } catch (error) {
     // receipt 还没出来。P1-4：以 mint_attempted_at 为锚，超 15min 判僵尸 tx → manual_review；
     // 否则 touch updated_at 让队首轮转（否则老 updated_at 的僵尸行永占队首）
     const anchor = job.mint_attempted_at
       ? new Date(job.mint_attempted_at).getTime()
       : new Date(job.updated_at).getTime();
-    if (Date.now() - anchor > PENDING_TX_TIMEOUT_MS) {
+    // 节点断线只轮转等待，不能当成交易丢失。
+    if (!isRpcOutage(error) && Date.now() - anchor > PENDING_TX_TIMEOUT_MS) {
       await markFailed(job.id, 'manual_review', `tx ${job.tx_hash} pending >15min no receipt — chain state unknown`);
       return { result: 'pending_timeout_review', jobId: job.id };
     }
@@ -149,6 +151,12 @@ export async function trySendNew(holder: string, deadline: number) {
   }
   let txHash: `0x${string}` | undefined;
   let attempt = '';
+  const saveHash = async (hash: `0x${string}`) => {
+    const { data, error } = await supabaseAdmin.from('mint_queue')
+      .update({ tx_hash: hash, updated_at: new Date().toISOString() }).eq('id', job.id)
+      .eq('status', 'minting_onchain').or(`tx_hash.is.null,tx_hash.eq.${hash}`).select('id').maybeSingle();
+    if (error || !data) throw Error(`CRITICAL: 原曲交易 ${hash} 的哈希未写入 ${job.id}`);
+  };
   const result = await broadcastOperator(operatorWalletClient.account.address, {
     stamp: async () => {
       const stamp = new Date().toISOString();
@@ -164,16 +172,23 @@ export async function trySendNew(holder: string, deadline: number) {
         .eq('id', job.id).eq('mint_attempted_at', attempt).eq('status', 'minting_onchain').is('tx_hash', null);
       if (error) throw error;
     },
-    send: beforeRaw => guardedWallet(operatorWalletClient.account, operatorWalletClient.chain, beforeRaw).writeContract({
+    send: beforeRaw => guardedWallet(operatorWalletClient.account, operatorWalletClient.chain, async hash => {
+      // 先存库再广播：RPC 回包丢失时，下一轮仍能按同一哈希查到结果，不必转人工。
+      await saveHash(hash);
+      try { await beforeRaw(hash); } catch (error) {
+        // beforeRaw 抛错时交易一定没发出，撤回哈希后才能安全重发。
+        const { error: undoError } = await supabaseAdmin.from('mint_queue').update({ tx_hash: null })
+          .eq('id', job.id).eq('status', 'minting_onchain').eq('tx_hash', hash);
+        if (undoError) throw undoError;
+        throw error;
+      }
+    }).writeContract({
       address: mintContract, abi: MATERIAL_NFT_ABI, functionName: 'mint',
       args: [recipient, BigInt(job.token_id), 1n, '0x'],
     }),
     save: async hash => {
       txHash = hash;
-      const { data, error } = await supabaseAdmin.from('mint_queue')
-        .update({ tx_hash: hash, updated_at: new Date().toISOString() }).eq('id', job.id)
-        .eq('status', 'minting_onchain').is('tx_hash', null).select('id').maybeSingle();
-      if (error || !data) throw Error(`CRITICAL: 原曲交易 ${hash} 的哈希未写入 ${job.id}`);
+      await saveHash(hash);
     },
   }, deadline, holder);
   if (result === 'blocked') {

@@ -27,6 +27,7 @@
     "p15:h7:activate-decoder": "tsx scripts/p15-h/release/activate-decoder.ts --execute --confirm-production-write",
     "p15:h7:verify-production": "tsx scripts/p15-h/release/verify-production-release.ts",
     "p15:i:measure-score": "node scripts/p15-i/measure-score.mjs",
+    "test:offline": "tsx --test scripts/p29/offline/*.test.ts scripts/p24/*.test.ts scripts/p23/atomic/*.test.ts scripts/p14-j/pipeline.test.ts scripts/p14-j/queue-wait.test.ts scripts/p26/regressions.cjs",
     "p24:test": "tsx --test scripts/p24/*.test.ts",
     "p25:test": "tsx --test scripts/p25/*.test.ts",
     "p25:nginx": "node scripts/p25/nginx.integration.mjs",

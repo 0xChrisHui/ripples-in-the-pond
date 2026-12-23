@@ -13,6 +13,8 @@ import { getPlaybackFocus } from '../focus/playback-focus';
 import { SPHERE_LAYER } from '../water/composite/render-passes';
 import { sphereFragmentShader, sphereVertexShader, HALO_R } from '../spheres/sphere-shader';
 import { BODY_RATIO, hexToSRGB } from '../spheres/sphere-frame';
+import { easeFor } from '../frame/frame-math';
+import { getFrameSteps } from '../frame/pond-frame';
 import { setTrack36VisualDim, type Track36VisitorState } from './track36-state';
 
 /** #36 仍使用常规音乐圆 shader；这里只给单实例轨迹单独写矩阵和透明度。 */
@@ -69,7 +71,7 @@ export default function Track36Visitor({ visitor, scenePresence, reducedSceneMot
     const diameter = node.radius * 2 * HALO_R * pose.scale * sceneScale;
     const focus = getPlaybackFocus();
     const target = focus.active && focus.trackId !== node.id ? 0 : 1;
-    visibilityRef.current += (target - visibilityRef.current) * 0.12;
+    visibilityRef.current += (target - visibilityRef.current) * easeFor(0.12, getFrameSteps());
     if (Math.abs(target - visibilityRef.current) < 0.006) visibilityRef.current = target;
     matrix.makeScale(diameter, diameter, 1).setPosition(pose.sx, pose.sy, 0);
     mesh.setMatrixAt(0, matrix); mesh.instanceMatrix.needsUpdate = true; mesh.visible = true;

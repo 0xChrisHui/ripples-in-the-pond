@@ -40,6 +40,7 @@ function userRejected(error: unknown): boolean {
 export function useScorePack(target: PackTarget) {
   const { getAccessToken, evmAddress, selectedExternalWallet, walletCapability } = useAuth();
   const [status, setStatus] = useState<PackStatus | null>(null);
+  const [failedScope, setFailedScope] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PackErrorCode | null>(null);
   const aliveRef = useRef(true);
@@ -56,10 +57,16 @@ export function useScorePack(target: PackTarget) {
     const promise = (async () => {
       try {
         const response = await fetch(`/api/score-pack/status?${query}`, { cache: 'no-store' });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error(`资产包状态返回 HTTP ${response.status}`);
         const next = await response.json() as PackStatus;
-        if (aliveRef.current && scopeRef.current === scope) setStatus(next);
-      } catch { /* 读链失败时保留上一次状态 */ }
+        if (!aliveRef.current || scopeRef.current !== scope) return;
+        setStatus(next);
+        setFailedScope(null);
+      } catch (caught) {
+        // 已有状态照旧保留；一次都没读到时由页面提示并给重试
+        console.warn('[score-pack] 状态读取失败', caught);
+        if (aliveRef.current && scopeRef.current === scope) setFailedScope(scope);
+      }
     })();
     requestRef.current = { scope, promise };
     void promise.finally(() => { if (requestRef.current?.promise === promise) requestRef.current = null; });
@@ -138,5 +145,5 @@ export function useScorePack(target: PackTarget) {
   }, [isEth, post, refresh, selectedExternalWallet, target.chainId, target.contract, target.tokenId,
     walletCapability.canSelfPayEthGas]);
 
-  return { status, busy, error, isHolder, isEth, open, refresh };
+  return { status, loadFailed: failedScope === scope && !status, busy, error, isHolder, isEth, open, refresh };
 }

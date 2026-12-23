@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { usePlayer } from '@/src/components/player/PlayerProvider';
-import { useJam } from './useJam';
+import { usePreviewSounds } from './me/playback/usePreviewSounds';
 import type { KeyEvent } from '@/src/types/jam';
 
 /**
@@ -21,8 +21,9 @@ export function useEventsPlayback({
   recordingId: string;
 }) {
   const { playing, previewId, stopPreview, getCurrentTime, startedAt } = usePlayer();
-  const { playSound, ready, decodeReady, triggerDecode } = useJam();
   const isArchive = usePathname() === '/me';
+  // 各行共用一套音效：只下载一次、只建一个 AudioContext
+  const { playSound, ready, decodeReady, triggerDecode } = usePreviewSounds(isArchive);
 
   const isMine = isArchive && playing && previewId === recordingId;
   useEffect(() => {
@@ -37,7 +38,7 @@ export function useEventsPlayback({
 
   // A13: 播放开始且 mp3 就绪时，立刻主动触发 AudioBuffer decode（不等第一次 playSound 懒触发）
   useEffect(() => {
-    if (isMine && ready && !decodeReady) triggerDecode();
+    if (isMine && ready && !decodeReady) void triggerDecode();
   }, [isMine, ready, decodeReady, triggerDecode]);
 
   // 等 decodeReady 才启动 RAF 事件时钟，确保 playSound 调用时 buffer 已就绪

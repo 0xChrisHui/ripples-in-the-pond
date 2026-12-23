@@ -108,11 +108,12 @@ export function collectObjectDrops(nodes: GlPhysNode[], w: number, h: number, t:
   return [...trailDrops(nodes, w, h, t, proj), ...splashDrops(nodes, w, h, t, proj)];
 }
 
-/** 常驻微波：每 ~24 帧落一滴「宽而轻」的水 → 缓慢大尺度起伏（swell）而非密集小点阵
+/** 常驻微波：每 ~24 步（60Hz 口径）落一滴「宽而轻」的水 → 缓慢大尺度起伏（swell）而非密集小点阵
  *  （小而频的微波在高折射下会被放大成点阵/麻点）。ambient=0 或 reduced-motion 时关。 */
-export function collectAmbientDrop(t: RippleTuning): Drop | null {
-  ambientFrame++;
-  if (t.ambient <= 0 || prefersReducedMotion() || ambientFrame % 24 !== 0) return null;
+export function collectAmbientDrop(t: RippleTuning, steps = 1): Drop | null {
+  const before = Math.floor(ambientFrame / 24);
+  ambientFrame += steps;
+  if (t.ambient <= 0 || prefersReducedMotion() || Math.floor(ambientFrame / 24) === before) return null;
   return { ux: Math.random(), uy: Math.random(), radius: t.dropRadius * 2.4, strength: t.ambient };
 }
 

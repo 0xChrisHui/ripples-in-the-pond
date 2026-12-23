@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as wait from '../../src/lib/permanent-core/permanent-wait';
+import * as redaction from '../../src/lib/score-pack/redact';
 import { loadOfflineModule } from './offline-module';
 
 const nowMs = Date.UTC(2026, 9, 28, 12);
@@ -19,6 +20,7 @@ async function runRoute(error: unknown, ledger: LedgerRow[] = [], options: {
   const imports: Record<string, unknown> = {
     '@/src/lib/alerts/once': { notifyOnce: async () => { alerts += 1; } },
     '@/src/lib/permanent-core/permanent-wait': wait,
+    '@/src/lib/score-pack/redact': redaction,
     '@/src/lib/supabase': { supabaseAdmin: {
       rpc: async (name: string) => {
         assert.equal(name, 'claim_score_queue_job');
@@ -145,7 +147,7 @@ async function main(): Promise<void> {
       assert.equal(result.update.retry_count, critical ? retry_count : retry_count + 1);
       assert.equal(result.update.failure_kind, critical ? 'manual_review' : retry_count === 2 ? 'safe_retry' : undefined);
       assert.equal(result.update.lease_expires_at, null); assert.equal(result.update.locked_by, null);
-      assert.equal(result.alerts, critical ? 1 : 0); assert.equal(result.queried, 0);
+      assert.equal(result.alerts, critical || retry_count === 2 ? 1 : 0, '停止重试也要告警'); assert.equal(result.queried, 0);
       assert.equal(result.leaseChecks, 1); assert.equal(result.reply.status, 500);
     }
   }

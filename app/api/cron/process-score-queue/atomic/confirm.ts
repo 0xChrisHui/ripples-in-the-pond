@@ -2,6 +2,7 @@ import { decodeFunctionData, keccak256, stringToHex, type Address, type Hex } fr
 import { publicClient } from '@/src/lib/chain/public-client';
 import { SCORE_NFT_ABI, SCORE_NFT_ADDRESS } from '@/src/lib/chain/contracts';
 import type { ScoreMintQueueRow, ScoreMintStatus } from '@/src/types/score-mint';
+import { isRpcOutage } from '@/src/lib/chain/broadcast/rpc-error';
 import { ATOMIC_ABI, issueArgs, orderId, tokenUri, saveAtomic } from './shared';
 
 const LAG_ERRORS = ['ResourceNotFoundRpcError', 'TransactionNotFoundError', 'BlockNotFoundError'];
@@ -20,7 +21,9 @@ export async function confirmAtomic(row: ScoreMintQueueRow, owner: string): Prom
   const hash = row.tx_hash as Hex;
   let receipt;
   try { receipt = await publicClient.getTransactionReceipt({ hash }); }
-  catch {
+  catch (error) {
+    // 节点断线不代表交易丢失：交给退避重试，恢复后继续只读核对，不转人工。
+    if (isRpcOutage(error)) throw error;
     if (!row.mint_attempted_at || Date.now() - Date.parse(row.mint_attempted_at) > 900_000) {
       throw Error('CRITICAL: 原子交易超过十五分钟无回执，禁止重复发送');
     }

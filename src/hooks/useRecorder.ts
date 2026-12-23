@@ -7,6 +7,8 @@ import type { KeyEvent } from '@/src/types/jam';
 interface UseRecorderOptions {
   /** 录制完成时的回调 */
   onComplete?: (result: RecordingResult) => void;
+  /** 已记下的事件序列化后有多大（字节）；开始录制时为 0 */
+  onSize?: (eventsBytes: number) => void;
 }
 
 interface UseRecorderReturn {
@@ -45,14 +47,20 @@ export function useRecorder(options: UseRecorderOptions = {}): UseRecorderReturn
   const pendingRef = useRef<Map<string, number>>(new Map());
   const trackIdRef = useRef('');
   const recordingRef = useRef(false);
+  const sizeRef = useRef(0);
   const onCompleteRef = useRef(options.onComplete);
+  const onSizeRef = useRef(options.onSize);
   useEffect(() => { onCompleteRef.current = options.onComplete; }, [options.onComplete]);
+  useEffect(() => { onSizeRef.current = options.onSize; }, [options.onSize]);
 
   const finishKey = useCallback((key: string, endMs: number) => {
     const time = pendingRef.current.get(key);
     if (time === undefined) return;
     pendingRef.current.delete(key);
-    eventsRef.current.push({ key, time, duration: Math.max(0, endMs - time) });
+    const event = { key, time, duration: Math.max(0, endMs - time) };
+    eventsRef.current.push(event);
+    sizeRef.current += JSON.stringify(event).length + 1;
+    onSizeRef.current?.(sizeRef.current);
   }, []);
 
   const stopRecording = useCallback((positionSeconds: number) => {
@@ -74,6 +82,8 @@ export function useRecorder(options: UseRecorderOptions = {}): UseRecorderReturn
 
   const startRecording = useCallback((trackId: string) => {
     eventsRef.current = [];
+    sizeRef.current = 0;
+    onSizeRef.current?.(0);
     pendingRef.current.clear();
     trackIdRef.current = trackId;
     recordingRef.current = true;

@@ -1,11 +1,14 @@
-import { saveScore } from '@/src/data/jam-source';
+import { saveScore, ScoreSaveError } from '@/src/data/jam-source';
+import { draftTooLarge } from '@/src/hooks/jam/draft-size';
+import { shouldRetryUpload, uploadProblem, type UploadProblem } from '@/src/hooks/jam/upload-problem';
 import { removeDraft, type Draft } from '@/src/lib/draft-store';
 import type { SaveScoreResponse } from '@/src/types/jam';
 import { uploadedRecording, type ArchiveRecording } from './archive-data';
 
 export type DraftSyncResult = {
   uploaded: ArchiveRecording[];
-  failedIds: Set<string>;
+  /** clientDraftId → 没传上去的原因；草稿都还在本机 */
+  failures: Map<string, UploadProblem>;
 };
 
 const RETRY_DELAYS_MS = [250, 750] as const;
@@ -14,6 +17,8 @@ const RETRY_DELAYS_MS = [250, 750] as const;
 const inflight = new Map<string, Promise<SaveScoreResponse>>();
 
 async function uploadDraft(token: string, draft: Draft): Promise<SaveScoreResponse> {
+  // 本机就能判断超限，不必把 100KB 发出去再被拒
+  if (draftTooLarge(draft)) throw new ScoreSaveError(400, '录音超过 100KB 限制');
   let lastError: unknown;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
     try {
@@ -21,7 +26,7 @@ async function uploadDraft(token: string, draft: Draft): Promise<SaveScoreRespon
     } catch (error) {
       lastError = error;
       const delay = RETRY_DELAYS_MS[attempt];
-      if (delay == null) break;
+      if (delay == null || !shouldRetryUpload(error)) break;
       await new Promise((resolve) => window.setTimeout(resolve, delay));
     }
   }
@@ -50,7 +55,7 @@ export async function syncLocalDrafts(
   onUploaded?: (draft: Draft, recording: ArchiveRecording) => void,
 ): Promise<DraftSyncResult> {
   const uploaded: ArchiveRecording[] = [];
-  const failedIds = new Set<string>();
+  const failures = new Map<string, UploadProblem>();
   for (const draft of drafts) {
     if (!active()) break;
     try {
@@ -62,8 +67,8 @@ export async function syncLocalDrafts(
     } catch (error) {
       if (!active()) break;
       console.error('录音上传失败，仍保留在本机:', error);
-      failedIds.add(draft.clientDraftId);
+      failures.set(draft.clientDraftId, uploadProblem(error));
     }
   }
-  return { uploaded, failedIds };
+  return { uploaded, failures };
 }

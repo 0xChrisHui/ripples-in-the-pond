@@ -6,10 +6,13 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  DEFAULT_LOCALE, HTML_LANG, TIME_ZONE, loadMessages, messagesFor, readLocaleCookie, writeLocaleCookie,
+  DEFAULT_LOCALE, HTML_LANG, TIME_ZONE, loadMessages, messagesFor, preloadSavedLocale, readLocaleCookie,
+  writeLocaleCookie,
   type Locale,
 } from './locale';
 import { useLocalizedTitle } from './use-localized-title';
+
+preloadSavedLocale();
 
 /** locale 是当前已生效的语言；pendingLocale 是最后一次点选的目标（英文词典下载期间两者不同，点回当前语言即可取消） */
 type LocaleSwitch = { locale: Locale; pendingLocale: Locale; setLocale: (next: Locale) => void };

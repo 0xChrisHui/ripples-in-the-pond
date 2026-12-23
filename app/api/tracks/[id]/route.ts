@@ -39,8 +39,10 @@ export async function GET(
         .select('id')
         .eq('user_id', auth.userId)
         .eq('track_id', track.id)
+        // 用这首歌铸过唱片不等于收藏了原曲。
+        .is('score_queue_id', null)
         .limit(1)
-        .single();
+        .maybeSingle();
       minted = !!event;
 
       if (!minted) {
@@ -51,7 +53,7 @@ export async function GET(
           .eq('token_id', track.week)
           .in('status', ['pending', 'minting_onchain'])
           .limit(1)
-          .single();
+          .maybeSingle();
         pending = !!queue;
       }
     }

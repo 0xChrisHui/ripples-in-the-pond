@@ -15,6 +15,7 @@ import type { BgWave } from './gl-sim-waves';
 import { resetWaterLine } from '../water/water-level';
 import { resetDepthShift } from '../pointer-fx';
 import { observeEchoNode, toggleCurrentEcho } from './simulation/echo-node';
+import { setSimPaused } from '../frame/stepped-sim';
 const EMPTY_TRACKS: Track[] = [];
 /** 首页圆圈共用取数、分组和物理模拟；播放仍交由各自已存在的播放器。 */
 export interface GlSim {
@@ -40,6 +41,7 @@ export function useGlSim(
   externalPlaybackActive = false,
   interactive = initialized,
   featured?: { echo: FeaturedEcho | null; playingId: string | null; toggle: () => Promise<void> },
+  sceneVisible = true, // 首页球已完全离场时为 false：暂停物理，回来接着动
 ): GlSim {
   const { playing, currentTrack, toggle } = usePlayer();
   const echo = featured?.echo ?? null;
@@ -150,6 +152,8 @@ export function useGlSim(
     if (!sim) return;
     return observeEchoNode(sim, echo, groupId, snapshot?.dataVersion ?? 'uncached', sizeRef, setNodes);
   }, [echo, initialized, tracks, groupId, snapshot?.dataVersion]);
+  useEffect(() => { setSimPaused(simRef.current, !sceneVisible); },
+    [sceneVisible, initialized, tracks, groupId, snapshot?.dataVersion]);
   // document.hidden 时暂停 sim（性能预算：后台标签不跑物理）
   useEffect(() => {
     if (!initialized) return;

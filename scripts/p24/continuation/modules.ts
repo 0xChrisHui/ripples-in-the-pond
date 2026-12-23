@@ -3,6 +3,7 @@ import { keccak256, stringToHex } from 'viem';
 import { loadOfflineModule } from '../../p14-j/offline-module';
 import { memoryDb, scoreRow } from './fixture';
 import { runScoreCycle } from '../../../src/lib/cron/score-cycle';
+import * as redaction from '../../../src/lib/score-pack/redact';
 import * as batch from '../../../src/lib/cron/batch';
 import * as wait from '../../../src/lib/permanent-core/permanent-wait';
 import { safeBroadcast, type BroadcastJob, type Marker, type Hash } from '../../../src/lib/chain/broadcast/protocol';
@@ -40,13 +41,14 @@ export function integration(count = 1) {
     '@/src/lib/supabase': { supabaseAdmin: admin },
     '@/src/lib/alerts/once': { notifyOnce: async () => true },
     '@/src/lib/permanent-core/permanent-wait': wait,
+    '@/src/lib/score-pack/redact': redaction,
     '@/src/lib/chain/contracts': { SCORE_NFT_ADDRESS: '0x01', ORCHESTRATOR_ADDRESS: '0x02',
       SCORE_NFT_ABI: [], ORCHESTRATOR_ABI: [] },
   };
   const shared = loadOfflineModule('app/api/cron/process-score-queue/_shared.ts', common, globals);
   const upload = loadOfflineModule<{ stepUploadEvents: Step; stepUploadMetadata: Step }>(
     'app/api/cron/process-score-queue/steps-upload.ts', { ...common, './_shared': shared,
-      '@/src/lib/arweave': { resolveArUrl: (id: string) => `ar://${id}`, uploadBuffer: async (bytes: Buffer) => {
+      '@/src/lib/arweave': { resolveArUrl: (id: string) => `ar://${id}`, assertUploadFunded: async () => undefined, uploadBuffer: async (bytes: Buffer) => {
         const txId = `upload-${uploads.length + 1}`; uploads.push(txId); assets.set(txId, bytes); return { txId };
       } },
       '@/src/lib/permanent-core/attestation': { attestPermanentResource: async ({ arTxId }: { arTxId: string }) => {

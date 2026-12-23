@@ -27,7 +27,7 @@ export default function MintOrderFacts({ order, hash, showGas, estimateActive, g
   const t = useTranslations('selfMint.facts');
   return (
     <dl className="self-mint-status__facts">
-      <div data-kind="network">
+      <div data-kind="network" data-wide={showGas ? undefined : 'true'}>
         <dt>{t('network')}</dt>
         <dd><ChainLogo chainId={order.chainId} />
           {getChainDefinition(order.chainId).displayName}</dd>

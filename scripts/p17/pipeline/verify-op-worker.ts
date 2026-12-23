@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { resolveMaterialRecipient } from '../../../src/lib/runtime/material-recipient';
+import * as rpcErrors from '../../../src/lib/chain/broadcast/rpc-error';
 import { selectMaterialJobContract } from '../../../src/lib/material-mint/op/target';
 
 async function verifyCronIntegration() {
@@ -29,7 +30,7 @@ async function verifyCronIntegration() {
       'next/server': { NextResponse: Response }, crypto: { randomUUID: () => '隔离测试租约' },
       '@/src/lib/auth/cron-auth': { verifyCronSecret: () => mode !== 'unauthorized' },
       '@/src/lib/chain/operator-lock': { acquireOpLock: async () => mode !== 'busy', releaseOpLock: async () => { calls.push('release'); } },
-      '../process-score-pack/cycle': {}, '@/src/lib/score-pack/redact': {},
+      '../process-score-pack/cycle': {}, '@/src/lib/score-pack/redact': { safeMessage: (error: Error) => error.message },
       './steps': { tryConfirmMinting: async () => mode === 'confirmed' ? { result: 'confirmed' } : null,
         trySendNew: async () => mode === 'sent' ? { result: 'sent' } : null },
       '@/src/lib/material-mint/server/reconcile/worker': { reconcileMaterialMints: async (limit: number, pages: number) => {
@@ -70,10 +71,11 @@ async function execute(options: Scenario) {
       let update: Record<string, unknown> | null = null;
       const builder = {
         select(fields: string) { reads.push(`${table}:${fields}`); return builder; },
-        eq() { return builder; }, is() { return builder; }, order() { return builder; }, limit() { return builder; },
+        eq() { return builder; }, is() { return builder; }, or() { return builder; }, order() { return builder; }, limit() { return builder; },
         update(value: Record<string, unknown>) { update = value; return builder; },
         async maybeSingle() {
           if (options.stampFails && update?.mint_attempted_at) return { data: null, error: Error('夹具stamp失败') };
+          if (update?.tx_hash) return { data: { id: 'local-job' }, error: null };
           if (table === 'mint_queue') return { data: options.snapshotFails ? null : job, error: options.snapshotFails ? new Error('夹具读回失败') : null };
           return { data: options.trackExists === false ? null : { id: 'real-local-track' }, error: null };
         },
@@ -92,6 +94,7 @@ async function execute(options: Scenario) {
       if (!await job.stamp()) return 'blocked';
       await job.save(await job.send()); return 'sent';
     } },
+    '@/src/lib/chain/broadcast/rpc-error': rpcErrors,
     '@/src/lib/chain/broadcast/guarded-wallet': { guardedWallet: () => ({
       writeContract: async (value: { address: string; args: unknown[] }) => {
         writes.push(value); return `0x${'11'.repeat(32)}`;

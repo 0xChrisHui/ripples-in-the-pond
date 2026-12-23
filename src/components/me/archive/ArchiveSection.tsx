@@ -40,6 +40,8 @@ export default function ArchiveSection({
   const t = useTranslations('me.archive');
   const tc = useTranslations('common');
   const isEmpty = !loading && !error && count === 0;
+  // 读取失败又没有缓存：数量未知，正文直接说明并给重试，不藏在折叠里
+  const unreadable = !loading && Boolean(error) && count == null;
   const detail = checkingOwner
     ? (error ? t('checkingDetailWithError', { error }) : t('checkingDetail')) : error ?? warning;
   // 展开状态的身份只随提示类型变化；用文案当 key 会让切换语言时已展开的说明被收起
@@ -52,12 +54,12 @@ export default function ArchiveSection({
       data-archive-section={id} data-archive-page={page}>
       <header className="archive-section__header">
         <h2 id={`${id}-title`}>{title}</h2>
-        <span aria-label={count == null ? t('countLoading', { title }) : t('count', { title, count })}>
+        <span aria-label={count == null ? t(unreadable ? 'countUnknown' : 'countLoading', { title }) : t('count', { title, count })}>
           {count == null ? '—' : count}
         </span>
         <div className="archive-section__status">
           <span className="archive-section__announcement" aria-live="polite" aria-atomic="true">{status}</span>
-          {detail && (
+          {detail && !unreadable && (
             <details className="archive-section__details" key={detailKind}>
               <summary aria-label={t('detailsLabel', { status })}>{t('details', { status })}</summary>
               <div className="archive-section__notice">
@@ -66,10 +68,14 @@ export default function ArchiveSection({
               </div>
             </details>
           )}
-          {!detail && <span aria-hidden="true">{status}</span>}
+          {(!detail || unreadable) && <span aria-hidden="true">{status}</span>}
         </div>
       </header>
       <div className="archive-section__body">{children}</div>
+      {unreadable && (
+        <ArchiveEmpty compact title={t('unreadableTitle')} description={t('unreadableDescription')}
+          action={onRetry && <button type="button" onClick={onRetry}>{tc('retry')}</button>} />
+      )}
       {isEmpty && (
         <ArchiveEmpty
           compact

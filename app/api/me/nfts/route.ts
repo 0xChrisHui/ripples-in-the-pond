@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
       supabaseAdmin.from('mint_events')
         .select(`id, token_id, tx_hash, minted_at, mint_queue:mint_queue_id (material_contract_address),
           tracks (${TRACK_COLUMNS})`)
-        .eq('user_id', auth.userId).order('minted_at', { ascending: false }),
+        .eq('user_id', auth.userId).is('score_queue_id', null).order('minted_at', { ascending: false }),
       supabaseAdmin.from('mint_queue')
         .select('id, token_id, created_at, material_contract_address')
         .eq('user_id', auth.userId).in('status', ['pending', 'minting_onchain']),

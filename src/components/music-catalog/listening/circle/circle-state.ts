@@ -14,6 +14,11 @@ export function circlePlayback(previous: CirclePlayback, trackId: string, phase:
   return { trackId, eclipse: eligible && (phase === 'playing' || (phase === 'preparing' && retained)) };
 }
 
+/** 曲目页已离场、圆与日食都淡完才停循环；过渡中途仍要走完退场。 */
+export function circleIdle(active: boolean, presence: number, mix: number): boolean {
+  return !active && presence <= 0 && mix <= 0;
+}
+
 /** 平滑压缩靠近边界的运动，始终在可视页面高度±5%内，不硬碰壁反弹。 */
 export function circlePose(width: number, pageHeight: number, time: number, reduced: boolean, motion: CircleMotion) {
   const radius = width * .28 * (reduced ? 1 : 1 + Math.sin(time * .63) * .012);

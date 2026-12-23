@@ -32,7 +32,7 @@ export async function materialStatusBatch(request: Request) {
     }
     if (keyToTrack.size) {
       const { data, error } = await supabaseAdmin.from('mint_queue')
-        .select('idempotency_key,id,status,tx_hash,recipient_address,material_contract_address')
+        .select('idempotency_key,id,status,tx_hash,failure_kind,recipient_address,material_contract_address')
         .eq('user_id', auth.userId).in('idempotency_key', [...keyToTrack.keys()]);
       if (error) throw new MaterialError('OP新SBT队列尚待迁移', 'OP_SBT_QUEUE_PENDING', 503);
       for (const row of data ?? []) {
@@ -40,7 +40,7 @@ export async function materialStatusBatch(request: Request) {
         if (!trackId) continue;
         op[trackId] = { mintId: row.id, status: row.status, txHash: row.tx_hash, recipientAddress: row.recipient_address,
           recipientFrozen: Boolean(row.recipient_address), contractAddress: row.material_contract_address, chainId: 10, edition: 'sbt',
-          needsReview: row.status === 'failed', alreadyMinted: row.status === 'success' };
+          needsReview: row.status === 'failed' && row.failure_kind !== 'safe_retry', alreadyMinted: row.status === 'success' };
       }
     }
     const { data: orders, error: orderError } = await supabaseAdmin.from('material_mint_orders').select('*')

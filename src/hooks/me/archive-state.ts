@@ -27,9 +27,9 @@ export function loadingPhase<T>(slice: ArchiveSlice<T>): ArchivePhase {
   return slice.items.length || slice.resolved ? 'refreshing' : 'loading';
 }
 
+/** null = 还不知道有多少（没读完，或读取失败）；绝不能显示成 0，那会像作品丢了。 */
 export function archiveCount<T>(slice: ArchiveSlice<T>): number | null {
-  return slice.resolved || slice.phase === 'error' || slice.items.length > 0
-    ? slice.items.length : null;
+  return slice.resolved || slice.items.length > 0 ? slice.items.length : null;
 }
 
 export function archiveLoading<T>(slice: ArchiveSlice<T>): boolean {

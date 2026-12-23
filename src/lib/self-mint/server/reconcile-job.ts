@@ -3,9 +3,15 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/src/lib/supabase';
 import { PermanentResourceUnavailableError } from '@/src/lib/permanent-core/attestation';
+import { isRpcOutage } from '@/src/lib/chain/broadcast/rpc-error';
+import { redact } from '@/src/lib/score-pack/redact';
 import type { SelfMintOrderRow } from '../order';
 import { inspectSelfMintOrder } from '../reconcile';
 import { publishSelfMintSnapshot } from '../snapshot';
+
+/** 有发送痕迹、需要到链上核对的订单；ready_to_sign 只在钱包确认阶段被关页时才会带发送戳。 */
+const RECONCILABLE = 'status.in.(submitted,confirming),'
+  + 'and(status.in.(manual_review,ready_to_sign),send_attempted_at.not.is.null)';
 
 function releaseLease() {
   return { locked_by: null, lease_expires_at: null, updated_at: new Date().toISOString() };
@@ -38,20 +44,13 @@ export async function settleClaimedSelfMintOrder(row: SelfMintOrderRow, owner: s
       if (error) throw error;
       return { processed: 1, status: 'success' as const };
     }
-    if (inspected.state === 'reverted') {
-      await supabaseAdmin.from('score_self_mint_orders').update({
-        failed_tx_hash: inspected.txHash,
-        tx_hash: null,
-        send_attempted_at: null,
-        status: 'failed',
-        release_verified_at: new Date().toISOString(),
-        failure_stage: 'onchain',
-        failure_code: 'TX_REVERTED',
-        retryable: true,
-        last_error: '交易已在链上明确回滚',
-        ...releaseLease(),
-      }).eq('id', row.id).eq('locked_by', owner);
-      return { processed: 1, status: 'failed' as const };
+    if (inspected.state === 'reverted' || inspected.state === 'expired') {
+      const { data, error } = await supabaseAdmin.rpc('expire_score_self_mint_order', {
+        p_order_id: row.order_id, p_deadline: row.voucher_deadline, p_owner: owner,
+        p_failure_code: inspected.state === 'reverted' ? 'TX_REVERTED' : 'AUTHORIZATION_EXPIRED',
+      });
+      if (error) throw error;
+      return { processed: 1, status: (data as SelfMintOrderRow).status };
     }
     if (inspected.state === 'uncertain') {
       throw new Error(`交易结果仍未知：${inspected.reason}`);
@@ -65,7 +64,15 @@ export async function settleClaimedSelfMintOrder(row: SelfMintOrderRow, owner: s
       .update({ ...values, ...releaseLease() }).eq('id', row.id).eq('locked_by', owner);
     return { processed: 1, status: inspected.state };
   } catch (caught) {
-    const message = caught instanceof Error ? caught.message : String(caught);
+    const message = redact(caught instanceof Error ? caught.message
+      : (caught as { message?: string } | null)?.message ?? String(caught));
+    if (isRpcOutage(caught)) {
+      // 节点断线不是订单问题：保持原状态等下一轮，不让用户看到“人工核对”。
+      await supabaseAdmin.from('score_self_mint_orders')
+        .update({ last_error: message.slice(0, 2000), ...releaseLease() })
+        .eq('id', row.id).eq('locked_by', owner);
+      throw caught;
+    }
     await supabaseAdmin.from('score_self_mint_orders').update({
       status: 'manual_review',
       failure_stage: 'reconcile',
@@ -87,7 +94,7 @@ export async function reconcileSelfMintOrder(orderId: string, userId: string) {
     last_reconciled_at: now.toISOString(),
     updated_at: now.toISOString(),
   }).eq('order_id', orderId).eq('user_id', userId)
-    .in('status', ['submitted', 'confirming', 'manual_review'])
+    .or(RECONCILABLE)
     .or(`lease_expires_at.is.null,lease_expires_at.lt.${now.toISOString()}`)
     .select('*').maybeSingle();
   if (error) throw error;

@@ -10,9 +10,10 @@ import { isHomePath, type PondRoute } from '@/src/components/pond-shell/transiti
 import ArtistPondPage from '@/src/components/artist/ArtistPondPage';
 import PondHeader from '@/src/components/pond-gl-test3/overlay/PondHeader';
 import { useRoutePresence } from '@/src/components/pond-shell/motion/use-route-presence';
+import TracksLoading from './loading/TracksLoading';
 
 const PreparedArchive = dynamic(() => import('@/app/(pond)/me/MePondArchive'), { ssr: false });
-const PreparedTracks = dynamic(() => import('./PreparedTracks'), { ssr: false });
+const PreparedTracks = dynamic(() => import('./PreparedTracks'), { ssr: false, loading: TracksLoading });
 
 function visible(owner: PondRoute, current: PondRoute, target: PondRoute, stage: string) {
   return stage === 'stable' ? current === owner : stage === 'preparing' ? current === owner : target === owner;
@@ -124,7 +125,7 @@ export default function PersistentRouteSurfaces({
       {persistent && tracksPrepared && <div ref={tracksRef} className="pond-prepared-tracks" data-pond-surface="tracks" data-active={tracksVisible}
         data-interactive={interactive === 'tracks'} aria-hidden={!tracksVisible}
         inert={interactive !== 'tracks'} onTransitionEnd={settleOnReveal}>
-        <Suspense fallback={null}><PreparedTracks /></Suspense>
+        <Suspense fallback={<TracksLoading />}><PreparedTracks /></Suspense>
       </div>}
       {persistent && <div className="pond-prepared-artist" data-pond-surface="artist" data-active={artistVisible}
         data-interactive={interactive === 'artist'} aria-hidden={!artistVisible}

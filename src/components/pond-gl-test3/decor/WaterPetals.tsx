@@ -18,6 +18,7 @@ import { getShowcasePose } from '../showcase/showcase-state';
 import { sampleP9 } from '../p9/runtime/p9-sampler';
 import { applyP9PetalMotion, getP9PetalCount, getP9PetalVisual } from '../p9/consumers/p9-petals';
 import type { ResidentEchoRuntime } from '@/src/types/echo-resident';
+import { FRAME_ORDER, subscribePondFrame } from '../frame/pond-frame';
 
 /**
  * 音乐圆抠洞渐变 sprite：半径 1 = 光晕外缘（R×HALO_R）。0.80 内（含边缘起伏最小处）全抠＝实体主体不透水纹/花瓣；
@@ -62,7 +63,7 @@ export default function WaterPetals({ glSim, resident, visitor }: {
     const ctx = cv?.getContext('2d');
     if (!cv || !ctx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let W = 0, H = 0, raf = 0, last = performance.now(), cancelled = false;
+    let W = 0, H = 0;
     const petals: Petal[] = [];
 
     const resize = () => {
@@ -70,7 +71,7 @@ export default function WaterPetals({ glSim, resident, visitor }: {
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       cv.style.width = `${W}px`; cv.style.height = `${H}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      petals.length = 0; // 清空 → loop 里按当前 W/H + petalCount 重建（尺寸随屏）
+      petals.length = 0; // 清空 → draw 里按当前 W/H + petalCount 重建（尺寸随屏）
     };
     resize();
     window.addEventListener('resize', resize);
@@ -82,12 +83,8 @@ export default function WaterPetals({ glSim, resident, visitor }: {
     const prevSub = new Map<string, number>(); // 球出入水穿越检测：每球上帧没入度
 
     let maskSprite: HTMLCanvasElement | undefined;
-    const loop = () => {
-      if (cancelled) return;
-      const now = performance.now();
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const t = now / 1000;
+    const draw = (_frameAt: number, steps: number) => {
+      const t = performance.now() / 1000;
       const tn = getRippleTuning();
       const p9 = sampleP9(t);
       const nodes = glSimRef.current?.nodes;
@@ -113,8 +110,10 @@ export default function WaterPetals({ glSim, resident, visitor }: {
       }
       const baseCount = Math.max(0, Math.round(tn.petalCount));
       syncPetals(petals, getP9PetalCount(baseCount, p9), W, H, dpr);
-      if (!prefersReducedMotion()) updatePetals(petals, dt, t, tn.petalSens);
-      applyP9PetalMotion(petals, p9, getShowcasePose());
+      for (let i = 0; i < steps; i++) { // 速度、阻尼、牵引都是按 60Hz 一步调的
+        if (!prefersReducedMotion()) updatePetals(petals, 1 / 60, t, tn.petalSens);
+        applyP9PetalMotion(petals, p9, getShowcasePose());
+      }
       ctx.clearRect(0, 0, W, H);
       drawPetals(ctx, petals, t, W, H, dpr, tn.petalSens, tn.petalSize, getP9PetalVisual(p9, petals.length));
       // 遮挡（/test3 投影适配）：音乐圆圈所在层（displayDepthOf）与水面层（getSubmerge）比较——
@@ -151,13 +150,11 @@ export default function WaterPetals({ glSim, resident, visitor }: {
         ctx.globalAlpha = pose.effectivePresence * (1 - getSubmerge(pose.depth));
         ctx.beginPath(); ctx.arc(pose.sx, pose.sy, pose.bodyRadiusPx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
-      raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    const unsubscribe = subscribePondFrame(draw, FRAME_ORDER.overlay);
 
     return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
+      unsubscribe();
       window.removeEventListener('resize', resize);
       releaseWakeField();
     };

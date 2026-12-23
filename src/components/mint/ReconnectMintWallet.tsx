@@ -13,8 +13,8 @@ export default function ReconnectMintWallet({ expectedAddress, walletClientType 
   const { wallets } = useWallets();
   const t = useTranslations('selfMint.reconnect');
   const [busy, setBusy] = useState(false);
-  // 只存错误类别与原因，渲染时取词：切换语言后提示同步换语言
-  const [error, setError] = useState<{ key: 'wrongWallet' | 'connectFailed' | 'connectFailedReason'; reason?: string } | null>(null);
+  // 只存错误类别，渲染时取词：切换语言后提示同步换语言
+  const [error, setError] = useState<'wrongWallet' | 'connectFailed' | 'connectUnlock' | null>(null);
   const isMetaMask = walletClientType?.toLowerCase() === 'metamask';
 
   useEffect(() => {
@@ -30,20 +30,21 @@ export default function ReconnectMintWallet({ expectedAddress, walletClientType 
       try {
         if (wallet.type !== 'ethereum'
           || getAddress(wallet.address) !== getAddress(expectedAddress)) {
-          setError({ key: 'wrongWallet' });
+          setError('wrongWallet');
           return;
         }
         setLoginSession('external_wallet', getAddress(expectedAddress));
         setError(null);
       } catch {
-        setError({ key: 'connectFailed' });
+        setError('connectFailed');
       } finally {
         setBusy(false);
       }
     },
     onError: (reason) => {
       setBusy(false);
-      setError({ key: 'connectFailedReason', reason: String(reason) });
+      console.warn('[self-mint] 重新连接钱包失败', reason);
+      setError('connectUnlock');
     },
   });
 
@@ -64,7 +65,7 @@ export default function ReconnectMintWallet({ expectedAddress, walletClientType 
       <button type="button" disabled={busy} onClick={start}>
         {busy ? t('connecting') : isMetaMask ? t('metamask') : t('reconnect')}
       </button>
-      {error && <p role="alert">{t(error.key, { reason: error.reason ?? '' })}</p>}
+      {error && <p role="alert">{t(error)}</p>}
     </>
   );
 }

@@ -76,7 +76,8 @@ async function alertOnce(row: WalletRecipeQueueRow, message: string): Promise<vo
     .update({ alerted_at: now }).eq('id', row.id).is('alerted_at', null)
     .select('id').maybeSingle();
   if (!data) return;
-  void sendAlert({
+  // 等发送完成再返回，否则实例冻结会丢邮件。
+  await sendAlert({
     subject: 'wallet_recipe_queue 需要人工处理',
     body: [
       `queueId: ${row.id}`,

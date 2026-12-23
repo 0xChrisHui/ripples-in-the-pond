@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /api/
+Disallow: /me$
+Disallow: /me/
+Disallow: /test
+Disallow: /v1
+Disallow: /star
+Disallow: /score-lab/
+
+Sitemap: https://pond-ripple.xyz/sitemap.xml

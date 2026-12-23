@@ -14,6 +14,8 @@ import { isSoundKey } from '@/src/lib/sound-set';
  */
 
 const MAX_BODY_KB = 100;
+/** 单次演奏跟着一首原曲走，一小时远超最长曲目；再大的时间只能是异常数据，不能永久上链。 */
+const MAX_EVENT_END_MS = 60 * 60_000;
 
 /** 验证单个 KeyEvent 的字段范围 */
 function isValidEvent(e: unknown): e is KeyEvent {
@@ -26,7 +28,7 @@ function isValidEvent(e: unknown): e is KeyEvent {
     ev.time >= 0 &&
     typeof ev.duration === 'number' &&
     ev.duration >= 0 &&
-    ev.time + ev.duration <= Number.MAX_SAFE_INTEGER
+    ev.time + ev.duration <= MAX_EVENT_END_MS
   );
 }
 

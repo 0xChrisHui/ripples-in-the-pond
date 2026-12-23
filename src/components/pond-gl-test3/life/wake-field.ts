@@ -9,6 +9,7 @@ import { depthOf, displayDepthOf } from '../pointer-fx';
 import { getLifeTuning } from './life-tuning';
 import { lifeEnv } from './life-core';
 import { prefersReducedMotion } from '../reduced-motion';
+import { FRAME_ORDER, subscribePondFrame } from '../frame/pond-frame';
 import type { GlPhysNode } from '../spheres/gl-sim-setup';
 
 /**
@@ -16,12 +17,12 @@ import type { GlPhysNode } from '../spheres/gl-sim-setup';
  *
  * 场本体（u/uPrev 网格）仍在 water-petals-sim 模块级；本文件用 **refcount 单例**管它的生命周期：
  * 花瓣层（flowerPetals）与尾波扰球（wakeSpheres）任一需要即 acquire → 场存活；都释放 → 拆除。
- * 唯一 rAF 每帧 stepPetalWater 一次（refcount 保证只有一个 rAF → 天然帧号防重）。
+ * 唯一帧订阅按 60Hz 步数推进（refcount 保证只有一个订阅者 → 天然防重）。
  * ⚠ drop 强度倍率（petalDrag/Click/Wave）在注入端 → petalDrag=0 时拖尾对球也无扰动（与花瓣共享触发）。
  */
 
 let refs = 0;
-let raf = 0;
+let unsubscribe: (() => void) | null = null;
 let W = 1;
 let H = 1;
 let lastMove = 0;
@@ -49,12 +50,11 @@ function onWave(e: Event): void {
     petalDropScreen(d.x, d.y, W, H, 5, 0.5 * getRippleTuning().petalWave * keyGain);
   }
 }
-function loop(): void {
-  stepPetalWater(); // 每帧仅此一处推进场
-  raf = requestAnimationFrame(loop);
+function advanceField(_now: number, steps: number): void {
+  for (let i = 0; i < steps; i++) stepPetalWater(); // 仅此一处推进场
 }
 
-/** 引用计数获取尾波场（首个获取者建 alloc + 事件监听 + rAF）。 */
+/** 引用计数获取尾波场（首个获取者建 alloc + 事件监听 + 帧订阅）。 */
 export function acquireWakeField(): void {
   refs++;
   if (refs > 1) return;
@@ -63,9 +63,9 @@ export function acquireWakeField(): void {
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerdown', onDown);
   window.addEventListener('bg-ripple:wave', onWave);
-  raf = requestAnimationFrame(loop);
+  unsubscribe = subscribePondFrame(advanceField, FRAME_ORDER.wake);
 }
-/** 释放；归零则拆除监听 + rAF。 */
+/** 释放；归零则拆除监听 + 帧订阅。 */
 export function releaseWakeField(): void {
   refs = Math.max(0, refs - 1);
   if (refs > 0) return;
@@ -73,8 +73,8 @@ export function releaseWakeField(): void {
   window.removeEventListener('pointermove', onMove);
   window.removeEventListener('pointerdown', onDown);
   window.removeEventListener('bg-ripple:wave', onWave);
-  cancelAnimationFrame(raf);
-  raf = 0;
+  unsubscribe?.();
+  unsubscribe = null;
 }
 /** React 门控：active 时挂场，卸载/关闭即释放（PondGL 在 wakeSpheres 开时挂）。 */
 export function useWakeField(active: boolean): void {

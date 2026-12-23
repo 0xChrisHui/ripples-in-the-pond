@@ -1,3 +1,4 @@
+import { redact } from '@/src/lib/score-pack/redact';
 import type {
   WalletRecipeFailureKind,
   WalletRecipeMetadataUploadState,
@@ -53,7 +54,7 @@ export class PipelineStepError extends Error {
 
 export function asPipelineError(error: unknown): PipelineStepError {
   if (error instanceof PipelineStepError) return error;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = redact(error instanceof Error ? error.message : String(error));
   return new PipelineStepError(message, 'safe_retry');
 }
 

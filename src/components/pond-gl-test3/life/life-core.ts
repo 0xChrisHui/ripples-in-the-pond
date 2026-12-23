@@ -15,6 +15,7 @@ import { getShift, SHIFT_MAX, displayDepthOf } from '../pointer-fx';
 import { prefersReducedMotion } from '../reduced-motion';
 import { getSubmerge } from '../water/water-level';
 import { flowAt } from './flow-field';
+import { easeFor } from '../frame/frame-math';
 
 /** 6 个互质乘子：对同一 32bit hash 取不同乘子再归一 → 6 个彼此不同的确定性种子。 */
 const SEED_MULTIPLIERS = [0x9e3779b1, 0x85ebca77, 0xc2b2ae3d, 0x27d4eb2f, 0x165667b1, 0xd3a2646d] as const;
@@ -56,7 +57,7 @@ export function lifeEnv(tSec: number): number {
 /** L2-1 滚轮升降去同步：每球私有缓动(时滞差 s0) + 幅度差(s1，随滚轮极限收敛) → 写 _shiftOff（叠加进 depthOf）。
  *  目标必须跟随已经限速的全局 shift；不能直接追 shiftTarget，否则会绕过滚轮最高速度/加减速参数。
  *  flag 关 / reduced-motion → _shiftOff 缓动归 0（不跳变）、_lagShift 贴回 shift（重开不跳）。 */
-export function stepWheelDesync(nodes: GlPhysNode[], on: boolean): void {
+export function stepWheelDesync(nodes: GlPhysNode[], on: boolean, steps = 1): void {
   const { wheelAmpVar, wheelLagVar } = getLifeTuning();
   const shift = getShift();
   const e = Math.min(1, Math.abs(shift) / SHIFT_MAX);
@@ -66,13 +67,13 @@ export function stepWheelDesync(nodes: GlPhysNode[], on: boolean): void {
     if (off) {
       n._lagShift = shift;
       const cur = n._shiftOff ?? 0;
-      n._shiftOff = Math.abs(cur) < 1e-4 ? 0 : cur * 0.88; // 缓动归 0
+      n._shiftOff = Math.abs(cur) < 1e-4 ? 0 : cur * (1 - easeFor(0.12, steps)); // 缓动归 0
       continue;
     }
     const s = lifeSeeds(n.id);
     const k = Math.max(0.3, 1 + (s[0] - 0.5) * 2 * wheelLagVar);
     if (n._lagShift == null) n._lagShift = shift;
-    n._lagShift += (shift - n._lagShift) * 0.12 * k;
+    n._lagShift += (shift - n._lagShift) * easeFor(0.12 * k, steps);
     const g = 1 + (s[1] - 0.5) * 2 * wheelAmpVar;
     const gAdj = g * (1 - e2) + e2; // mix(g,1,e²)：滚到底必全沉、滚到顶必全出
     n._shiftOff = (n._lagShift - shift) + shift * (gAdj - 1);
@@ -81,9 +82,10 @@ export function stepWheelDesync(nodes: GlPhysNode[], on: boolean): void {
 
 /** L2-2 视差去同步：每球从种子派生 _parGain(幅度 s2)/_parAng(转角 s3)。
  *  最小视觉半径附近的小球在幅度拉满时仅保留 2%–10% 视差；关闭 / reduced-motion 时平滑回中。 */
-export function stepParallax(nodes: GlPhysNode[], on: boolean): void {
+export function stepParallax(nodes: GlPhysNode[], on: boolean, steps = 1): void {
   const { parVarAmp, parVarAngle } = getLifeTuning();
   const off = !on || prefersReducedMotion();
+  const ease = easeFor(0.15, steps);
   let minRadius = Infinity;
   for (const n of nodes) minRadius = Math.min(minRadius, n.radius);
   const nearStillCutoff = minRadius + 2.5;
@@ -93,8 +95,8 @@ export function stepParallax(nodes: GlPhysNode[], on: boolean): void {
     const nearStillGain = 1 + (0.02 + s[2] * 0.08 - 1) * parVarAmp;
     const targetGain = off ? 1 : n.radius <= nearStillCutoff ? nearStillGain : variedGain;
     const targetAngle = off ? 0 : (s[3] - 0.5) * 2 * parVarAngle;
-    n._parGain = (n._parGain ?? 1) + (targetGain - (n._parGain ?? 1)) * 0.15;
-    n._parAng = (n._parAng ?? 0) + (targetAngle - (n._parAng ?? 0)) * 0.15;
+    n._parGain = (n._parGain ?? 1) + (targetGain - (n._parGain ?? 1)) * ease;
+    n._parAng = (n._parAng ?? 0) + (targetAngle - (n._parAng ?? 0)) * ease;
   }
 }
 
@@ -177,10 +179,11 @@ export function stepShiver(nodes: GlPhysNode[], nowMs: number, playingId: string
 
 /** L5-1 透明度时隐时现：非理比双频 w(t) + pow(w,3)长亮短隐 → 写 _lifeDim（sphere-frame 乘 aParams.z、SphereOverlay 乘 opacity）。
  *  下限 0.12（可点但近不可见）；播放/hover/拖拽球缓动回 1；reduced-motion 恒 1；flickerDepthBias>0 时水下更隐。 */
-export function stepFlicker(nodes: GlPhysNode[], nowSec: number, playingId: string | null, hoverId: string | null, on: boolean): void {
+export function stepFlicker(nodes: GlPhysNode[], nowSec: number, playingId: string | null, hoverId: string | null, on: boolean, steps = 1): void {
   const { flickerAmount, flickerSpeed, flickerDepthBias } = getLifeTuning();
   const env = lifeEnv(nowSec);
   const reduce = prefersReducedMotion();
+  const ease = easeFor(0.15, steps);
   for (const n of nodes) {
     const exempt = n.id === playingId || n.id === hoverId || n.fx != null || n.fy != null;
     let target = 1;
@@ -192,6 +195,6 @@ export function stepFlicker(nodes: GlPhysNode[], nowSec: number, playingId: stri
       target = Math.max(0.12, 1 - flickerAmount * shaped * env * depthW);
     }
     const cur = n._lifeDim ?? 1;
-    n._lifeDim = cur + (target - cur) * 0.15; // 缓动 → 豁免切换 / 关灯不跳变
+    n._lifeDim = cur + (target - cur) * ease; // 缓动 → 豁免切换 / 关灯不跳变
   }
 }

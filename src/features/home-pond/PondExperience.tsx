@@ -1,8 +1,8 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import DraftSavedToast from '@/src/components/jam/DraftSavedToast';
-import TestJam from '@/src/components/jam/TestJam';
+import HomeJam from '@/src/components/jam/HomeJam';
+import SavedNotice from '@/src/components/jam/SavedNotice';
 import { usePlayer } from '@/src/components/player/PlayerProvider';
 import type { GlHealth } from '@/src/components/pond-gl-test3/PondGL';
 import GlEclipse from '@/src/components/pond-gl-test3/overlay/GlEclipse';
@@ -29,7 +29,6 @@ import { usePreparedArchive } from '@/src/components/pond-shell/use-prepared-arc
 import { useOptionalPondSceneSlot } from '@/src/components/pond-shell/scene-slot';
 import HomeEclipseDriver from '@/src/components/pond-shell/HomeEclipseDriver';
 import PersistentRouteSurfaces from './PersistentRouteSurfaces';
-import PondSceneLayers from './PondSceneLayers';
 import dynamic from 'next/dynamic';
 const SandboxControls = dynamic(() => import('./SandboxControls'), { ssr: false });
 type PondMode = 'production' | 'test3' | 'test4';
@@ -58,7 +57,7 @@ export default function PondExperience({ mode, persistent = false, children }: {
   const personalEcho = usePersonalEcho(homeInitialized, homeVisible);
   const { mountId, glFlags, devFakeEcho, onGl } = useHomeFlags();
   const featuredEcho = devFakeEcho ?? personalEcho; // 仅开发环境 ?fakeEcho=1，生产恒为 personalEcho
-  const { playing, currentTrack } = usePlayer();
+  const { playing, loading, currentTrack } = usePlayer();
   const echoPlayback = useFeaturedEchoPlayback(featuredEcho);
   useEffect(() => {
     if (homeVisible) queueMicrotask(() => setHomeInitialized(true));
@@ -73,6 +72,7 @@ export default function PondExperience({ mode, persistent = false, children }: {
     echoPlayback.active,
     homeInteractive,
     { echo: echoRevealed ? featuredEcho : null, playingId: echoPlayback.playing ? featuredEcho?.playbackId ?? null : null, toggle: echoPlayback.toggle },
+    renderHomeScene || transition?.transaction.target === 'home',
   );
   const scoreScene = persistent ? sceneSlot?.scenes.score : undefined;
   const tracksScene = persistent ? sceneSlot?.scenes.tracks : undefined;
@@ -81,6 +81,9 @@ export default function PondExperience({ mode, persistent = false, children }: {
   const glOk = glHealth === 'healthy' && sceneReady;
   const regularPlayingId = playing && currentTrack ? currentTrack.id : null;
   const playingId = echoPlayback.playing ? featuredEcho?.playbackId ?? null : regularPlayingId;
+  // 点球时玩法说明先淡出；真正出声后本次访问不再出现，没放成则回来
+  const [introDone, setIntroDone] = useState(false);
+  if (!introDone && (echoPlayback.playing || (playing && !loading))) setIntroDone(true);
   const coreSim = scoreScene?.glSim ?? glSim;
   const coreVisitor = registeredScene?.visitor;
   const mountGl = coreFlags.glBase || coreFlags.glSpheres || coreFlags.water || coreFlags.bgImage
@@ -109,8 +112,8 @@ export default function PondExperience({ mode, persistent = false, children }: {
       data-pond-reduced-scene-motion={persistent ? sceneMotion.reduced : undefined}
       style={persistent ? { '--pond-route-duration': `${transition?.duration ?? 0}ms` } as CSSProperties : undefined}>
       {mountGl && <PersistentWaterCore flags={coreFlags} glSim={coreSim} visitor={coreVisitor}
-        sceneContent={<PondSceneLayers home={glSim} flags={glFlags} presence={sceneMotion.presence}
-          reduced={sceneMotion.reduced} score={scoreScene} tracks={tracksScene} />}
+        layers={{ home: glSim, flags: glFlags, presence: sceneMotion.presence,
+          reduced: sceneMotion.reduced, score: scoreScene, tracks: tracksScene }}
         scenePresence={scoreScene ? scorePresence : sceneMotion.presence}
         reducedSceneMotion={registeredScene ? undefined : sceneMotion.reduced}
         pointerInteractive
@@ -128,17 +131,16 @@ export default function PondExperience({ mode, persistent = false, children }: {
       {!persistent && <PondHeader />}
       {glSim.ready && glOk && (
         <div className="pond-reveal" data-ready={sceneReady} style={{ '--pond-reveal-delay': '250ms' } as CSSProperties}>
-          <GlNav glSim={glSim} playbackActive={echoPlayback.active} featured={featuredEcho !== null} />
+          <GlNav glSim={glSim} playbackActive={echoPlayback.active} />
         </div>
       )}
       {glFlags.glSpheres && glSim.error && (
         <GlLoading onRetry={glSim.retry} />
       )}
-      <div data-pond-ui="true" className="pond-reveal pointer-events-none fixed left-6 z-30" data-ready={sceneReady}
-        style={{ top: '14rem', '--pond-reveal-delay': '400ms' } as CSSProperties}>
-        <div className="pointer-events-auto">
-          {homeInitialized && <TestJam p9Enabled={p9Enabled} enabled={homeInteractive} />}
-        </div>
+      {/* 提示贴在底部播放器上方，整块不接管指针 */}
+      <div data-pond-ui="true" className="pond-reveal pointer-events-none fixed inset-x-5 z-20 flex justify-center" data-ready={sceneReady}
+        style={{ bottom: 'calc(104px + env(safe-area-inset-bottom))', '--pond-reveal-delay': '400ms' } as CSSProperties}>
+        {homeInitialized && <HomeJam p9Enabled={p9Enabled} enabled={homeInteractive} introDone={introDone || playingId !== null} quiet={pathname === LENS_PATH} />}
       </div>
       {/* P20 手记：只挂在首页层、z-9 在球命中层之下；离开首页即卸载（宿主注销 → 不再挑载体泡） */}
       {glOk && homeInteractive && !glFlags.forceFallback && glFlags.pondBubbles && <PondNotes />}
@@ -154,9 +156,9 @@ export default function PondExperience({ mode, persistent = false, children }: {
       {renderHomeScene && glFlags.glSpheres && glFlags.glEclipse && glSim.ready && glOk && <GlEclipse glSim={glSim} />}
       {homeInteractive && <HomeEclipseDriver glSim={glSim} playingId={glOk ? playingId : null} />}
       {sandbox && <SandboxControls flags={glFlags} p9={mode === 'test3'} bubblesOnly={lab} onChange={onGl} />}
-      <DraftSavedToast />
       <FeaturedEchoBottomPlayer echo={featuredEcho} playback={echoPlayback} />
         </>}>{children}</PersistentRouteSurfaces>
+      <SavedNotice />
     </div>
   );
 }

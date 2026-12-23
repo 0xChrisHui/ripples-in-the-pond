@@ -57,13 +57,16 @@ export default function ScoreArchive({
   score, holder, children,
 }: { score: ScorePageData; holder?: ScoreHolderState; children?: ReactNode }) {
   const t = useTranslations('score.archive');
+  // 没做完的唱片还没有完整的永久内容，不能说“都在链上”
+  const intro = score.state === 'processing' ? 'processingIntro'
+    : score.state === 'failed' && score.publicFailure === 'queue_failed' ? 'failedIntro' : 'plainIntro';
   return (
     <section className="score-archive" aria-labelledby="score-archive-title">
       <WorkSummary score={score} holder={holder} />
       {children}
       <div className="score-archive__intro">
         <h2 id="score-archive-title">{t('title')}</h2>
-        <p>{t('plainIntro')}</p>
+        <p>{t(intro)}</p>
       </div>
       <details className="score-archive__details"><summary>{t('expandFull', { count: 12 })}</summary>
         <ProvenanceLedger compact entries={ledgerEntries(t, score.provenance, holder)} groups={[

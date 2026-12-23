@@ -123,7 +123,7 @@ test('R05/R06 只有选中的录音能按按下时间触发音效', () => {
   const { useEventsPlayback } = load('src/hooks/useEventsPlayback.ts', {
     react: { useEffect: run => run() }, 'next/navigation': { usePathname: () => '/me' },
     '@/src/components/player/PlayerProvider': { usePlayer: () => player },
-    './useJam': { useJam: () => ({ decodeReady: true, playSound: key => heard.push(key) }) },
+    './me/playback/usePreviewSounds': { usePreviewSounds: () => ({ decodeReady: true, playSound: key => heard.push(key) }) },
   }, {
     document: { hidden: false, addEventListener() {} },
     requestAnimationFrame: run => frames.push(run),

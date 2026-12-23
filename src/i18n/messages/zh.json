@@ -71,7 +71,8 @@
     "backToPond": "← 返回水塘",
     "backToPondPlain": "返回水塘",
     "loadingPage": "页面加载中",
-    "playbackProgress": "播放进度"
+    "playbackProgress": "播放进度",
+    "walletRejected": "你在钱包里取消了这次操作，没有发出交易。"
   },
   "nav": {
     "artist": "艺术家",
@@ -85,8 +86,8 @@
     "description": "页面遇到了临时问题。你可以重新读取；作品凭证和永久资源不会因此改变。"
   },
   "notFound": {
-    "title": "这里没有这枚唱片",
-    "description": "链接可能有误，或这件作品从未存在。数据库暂时不可用时，我们不会把它误报成 404。"
+    "title": "这里什么也没有。",
+    "description": "链接可能有误，或内容已经移走。"
   },
   "routeError": {
     "artist": {
@@ -108,8 +109,9 @@
   "loading": {
     "artist": "正在读取艺术家页面",
     "echoTitle": "正在沿着涟漪找回作品。",
-    "echoDescription": "链上持有人与永久 metadata 会分别核验；任何一项失败都不会用数据库内容替代。",
-    "meArchive": "正在读取音乐档案"
+    "echoDescription": "正在核对当前持有人和永久保存的作品资料。",
+    "meArchive": "正在读取音乐档案",
+    "tracks": "正在打开详情页"
   },
   "me": {
     "sections": {
@@ -129,7 +131,8 @@
     "errors": {
       "records": "唱片档案读取失败",
       "pending": "录音档案读取失败",
-      "favorites": "素材档案读取失败"
+      "favorites": "素材档案读取失败",
+      "history": "铸造记录读取失败"
     },
     "echoes": {
       "cache": "正在显示上次链上确认，正后台核对当前持有人…",
@@ -150,7 +153,10 @@
       "emptyTitle": "{title}尚无记录",
       "pagination": "{title}分页",
       "prev": "← 上一页",
-      "next": "下一页 →"
+      "next": "下一页 →",
+      "countUnknown": "{title}的数量暂时读不到",
+      "unreadableTitle": "暂时读不到",
+      "unreadableDescription": "你的作品没有丢，稍后再读一次就好。"
     },
     "scoreStatus": {
       "pending": "正在铸造中",
@@ -184,7 +190,6 @@
       "reconnect": "请先重新连接原钱包",
       "archiveFailed": "作品档案建立失败",
       "uploadFailed": "上传失败，仍保存在此设备",
-      "localOnly": "仅保存在此设备",
       "saving": "正在保存…",
       "syncing": "正在同步",
       "previewFailed": "试听加载失败，可重试",
@@ -204,7 +209,12 @@
       "mint": "铸造唱片",
       "uploaded": "已上传录音",
       "remote": "{track} · 第 {seq} 次录音",
-      "local": "本机录音 · {index}"
+      "remoteNumbered": "原曲 {track} · 第 {seq} 次录音",
+      "local": "本机录音 · {index}",
+      "uploadTooLarge": "录音太长，超过 100KB 上限，存不进档案；到期前仍保留在此设备",
+      "uploadExpired": "录音已超过 24 小时，不能再上传",
+      "uploadRejected": "这段录音没有被接受，到期前仍保留在此设备",
+      "reupload": "重新上传"
     },
     "material": {
       "processing": "收藏处理中",
@@ -224,7 +234,8 @@
       "pending": "处理中",
       "done": "已完成",
       "attention": "需要处理",
-      "tx": "交易 ↗"
+      "tx": "交易 ↗",
+      "orders": "查看以太坊原曲订单 →"
     },
     "echoStatus": {
       "owned": "当前持有",
@@ -239,7 +250,7 @@
       "success": "已转出"
     },
     "echoRow": {
-      "failed": "已失败关闭，详情保留在运维记录",
+      "failed": "制作没有完成",
       "open": "打开作品",
       "status": "查看状态"
     },
@@ -261,13 +272,24 @@
     "pauseTitle": "暂停 {title}",
     "echoAction": "{state, select, playing {暂停} paused {继续} ended {重新播放} error {重试} other {取消加载}}",
     "track36Label": "{state, select, playing {暂停} paused {继续} loading {取消加载} other {播放}} 第 36 首 Pond Echo #1：{title}",
-    "playbackFailed": "播放失败，请重试"
+    "playbackFailed": "播放失败，请重试",
+    "trackLabel": "原曲 {title}",
+    "loading": "载入中…",
+    "loadFailed": "没放出来，请重试",
+    "retry": "重试",
+    "retryTitle": "重新播放《{title}》",
+    "dismiss": "关闭",
+    "collectRetry": "再试一次",
+    "collectFailed": "收藏没有成功",
+    "collectReview": "上次收藏没有完成，正在人工核对"
   },
   "home": {
     "glRetry": "加载失败，点击重试",
     "trackMissing": "原曲不存在",
     "backToTracks": "返回曲目",
-    "noteLabel": "创作手记"
+    "noteLabel": "创作手记",
+    "layouts": "换一种排列",
+    "layoutOption": "第 {name} 种排列"
   },
   "jam": {
     "loading": "加载中...",
@@ -280,7 +302,26 @@
     "draftSaved": "你的创作已记录 ↗",
     "draftSavedHint": "点击右上角「我的音乐」或「登录」查看",
     "mintRecorded": "你的收藏已记录 ↗",
-    "mintRecordedHint": "到「我的」查看"
+    "mintRecordedHint": "到「我的」查看",
+    "home": {
+      "idle": "先点一颗球播放原曲，再用 A–Z、3–8 或空格合奏",
+      "recording": "正在录下你的演奏，音乐停止后自动保存",
+      "touch": "点一颗球，听一首原曲。合奏和录音需要电脑键盘。",
+      "soundsLoading": "音效加载中…",
+      "nearLimit": "这段演奏快到保存上限了，现在停止音乐就能完整保存",
+      "overLimit": "这段演奏超过了保存上限，存不进档案，只能先留在这台设备上"
+    },
+    "notice": {
+      "saved": "你的演奏已存在这台设备",
+      "savedHint": "正在存入你的档案，点这里查看",
+      "savedSignInHint": "24 小时内登录即可保存",
+      "tooLong": "这段演奏太长，存不进档案",
+      "tooLongHint": "先在这台设备上保留 24 小时",
+      "failed": "这段演奏没能保存",
+      "failedHint": "浏览器的存储空间不够，或被关闭了",
+      "collected": "你的收藏已记录",
+      "collectedHint": "点这里到「我的音乐」查看"
+    }
   },
   "tracks": {
     "catalogNav": "曲目目录",
@@ -424,7 +465,7 @@
       "requestUnavailable": "请求暂不可用，请查询已有订单",
       "listBack": "返回私人档案",
       "listTitle": "原曲领取订单",
-      "listIntro": "最近 50 条本人订单；原曲与 Score 订单分开保存。",
+      "listIntro": "这里是你最近 50 条以太坊原曲订单。唱片的进度请在“我的音乐”里查看。",
       "listLoading": "正在读取…",
       "listRefresh": "刷新订单",
       "listEmpty": "尚无 Ethereum 原曲领取订单。",
@@ -451,13 +492,14 @@
       "fundsHint": "铸造本身不收费，只需支付网络 Gas。向接收地址充入少量 ETH 后，再点击铸造即可。",
       "networkTitle": "网络暂时不通",
       "networkHint": "请检查网络后点“刷新状态”再试；订单已保留，不会重复发送。",
-      "reviewHint": "请以下方订单状态为准；若显示“待核对”，请勿重复发送。"
+      "reviewHint": "请以下方订单状态为准；若显示“待核对”，请勿重复发送。",
+      "orderList": "查看我的原曲订单 →"
     }
   },
   "selfMint": {
     "copy": {
       "busy": {
-        "title": "正在打开 MetaMask",
+        "title": "正在打开钱包",
         "detail": "请在钱包窗口中检查并确认这笔 {chain} 铸造交易。"
       },
       "asset": {
@@ -508,18 +550,19 @@
           "detail": "永久素材仍然有效，可以生成新授权，不需要重新上传。"
         },
         "failed": {
-          "title": "交易已明确失败",
-          "detail": "只有完成链上清查后，系统才允许重新选择铸造方式。"
+          "title": "这次铸造没有成功",
+          "detail": "录音还在。你可以放弃这次，再重新选择铸造方式。"
         },
         "manual_review": {
           "title": "铸造结果需要核对",
-          "detail": "系统已暂停重发，请保留当前交易并等待核对，避免重复支付 Gas。"
+          "detail": "请先不要重复发送，避免重复支付 Gas。如果交易没有上链，约半小时后会自动恢复，可以重新铸造。"
         }
       }
     },
     "close": "关闭铸造弹窗",
     "progress": "铸造进度",
     "loading": "正在读取铸造档案…",
+    "signedOut": "登录已过期，重新登录后就能继续查看这次铸造。",
     "eyebrow": "Reserved edition · 未铸造 Token #{tokenId}",
     "walletMismatch": "当前钱包与接收地址不同；你可以查看进度，但不能继续签名。",
     "walletNotConnected": "原钱包尚未连接；连接后可以继续签名，不需要重新创建订单。",
@@ -534,7 +577,7 @@
     "checkingTx": "正在核对交易…",
     "recoverHash": "用已有交易哈希恢复",
     "openWork": "打开永久作品 →",
-    "release": "完成清查并重新选择",
+    "release": "放弃这次，重新选择",
     "refresh": "刷新状态",
     "lastChecked": "上次读取 {time}",
     "errors": {
@@ -542,7 +585,9 @@
       "gasFailed": "Gas 预估失败",
       "sendFailed": "钱包交易没有完成",
       "recoverFailed": "交易登记失败",
-      "releaseFailed": "暂不能重新选择"
+      "releaseFailed": "上一次的签名可能还有效，约半小时后再来重新选择",
+      "rejected": "你在钱包里取消了这次铸造，没有产生费用，可以再次点击铸造。",
+      "sentPending": "交易已经发出，后台正在核对，请不要重复发送。"
     },
     "facts": {
       "network": "网络",
@@ -569,12 +614,13 @@
     "reconnect": {
       "wrongWallet": "请连接这笔订单原来的 EVM 钱包。",
       "connectFailed": "钱包连接未完成，请重试。",
-      "connectFailedReason": "钱包连接未完成（{reason}）。请确认小狐狸已解锁，并选择原钱包地址。",
       "description": "请连接订单原钱包 {address}",
       "connecting": "正在连接钱包…",
       "metamask": "连接原 MetaMask 钱包",
-      "reconnect": "重新连接原钱包"
-    }
+      "reconnect": "重新连接原钱包",
+      "connectUnlock": "钱包连接未完成。请确认钱包已解锁，并选择原钱包地址。"
+    },
+    "eyebrowMinted": "唱片 #{tokenId}"
   },
   "share": {
     "author": {
@@ -603,6 +649,7 @@
     "leave": "离开作品",
     "shareWork": "分享作品",
     "inProgressTitle": "Ripples · 制作中",
+    "unfinishedTitle": "Ripples · 未完成",
     "eventCount": " · {count} 个事件",
     "permanentEvents": "{title} · {count} 个永久事件",
     "refreshStatus": "刷新制作状态",
@@ -628,9 +675,10 @@
       "other": "作品资料暂时不可用"
     },
     "detail": {
-      "processing": "作品身份、分享链接和已经生成的凭证会留在这里；稍后刷新即可查看进度。",
+      "processing": "通常约 20 分钟，排队时会更久。页面会自动更新，分享链接现在就能用。",
       "snapshotUnavailable": "这不代表铸造失败；已知的作品身份仍可在下方核验。",
-      "failed": "已知链上身份与永久凭证仍保留在下方，可据此独立核验。"
+      "failed": "已知链上身份与永久凭证仍保留在下方，可据此独立核验。",
+      "queueFailed": "这枚唱片没有做完，演奏记录仍然保存着。作者可以在“我的音乐”里查看最新状态。"
     },
     "fallback": {
       "title": "这枚唱片暂时无法读取",
@@ -658,7 +706,7 @@
     "archive": {
       "sources": {
         "contract": "链上合约",
-        "database": "作品数据库",
+        "database": "站内记录",
         "metadata": "永久 metadata"
       },
       "fields": {
@@ -675,7 +723,7 @@
         "decoder": "永久播放器"
       },
       "missing": {
-        "creator": "永久来源未提供创作者地址",
+        "creator": "站内没有作者地址记录",
         "currentHolder": "暂时无法读取当前持有者",
         "mintTransaction": "当前来源未记录铸造交易",
         "setUriTransaction": "当前来源未记录定稿交易"
@@ -689,8 +737,11 @@
       "openDecoder": "在新标签打开永久播放器",
       "summaryTitle": "作品信息",
       "mintedDate": "铸造时间",
+      "submittedDate": "提交时间",
       "chainTitle": "所在链",
       "plainIntro": "这枚作品的内容保存在链上与 Arweave，任何人都能独立核对。",
+      "processingIntro": "唱片还在制作，这里先列出目前已有的记录，做好后会补齐。",
+      "failedIntro": "唱片没有做完，这里只列出已经留下的记录。",
       "expandFull": "查看完整凭证（{count} 项）",
       "groups": {
         "identity": "身份",
@@ -700,7 +751,8 @@
     },
     "workSubtitle": "底曲《{title}》· {count} 个音符 · {date}",
     "createFromTrack": "用同一首底曲弹你自己的一段 →",
-    "productionSteps": "作品制作步骤"
+    "productionSteps": "作品制作步骤",
+    "recheckStatus": "重新检查状态"
   },
   "record": {
     "state": {
@@ -748,16 +800,16 @@
     "kicker": "POND ECHOES · 池中回声",
     "origin": "原始创作者",
     "owner": "当前持有人",
-    "transferred": "这枚作品已经转让；来源钱包仍永久保留，当前持有人来自链上 ownerOf。",
+    "transferred": "这枚作品已经转让。来源钱包会永久保留，当前持有人以链上记录为准。",
     "cover": "Pond Echoes 系列永久封面",
     "identityTitle": "一枚作品，两个身份。",
-    "identityBody": "Origin 记录声音从谁的钱包诞生；owner 记录它此刻在谁手中。转让会改变后者，不会改写前者、配方或 36 段声音。",
+    "identityBody": "“原始创作者”记录声音从谁的钱包诞生，“当前持有人”记录它此刻在谁手中。转让只改变后者，声音和配方都不会变。",
     "sourceScore": "打开触发它的首枚 Score #{tokenId} →",
-    "gatewaysMatch": "{count} 个网关字节一致",
-    "permanentMetadata": "永久 metadata",
+    "gatewaysMatch": "已在 {count} 个来源核对，内容一致",
+    "permanentMetadata": "永久保存的作品资料",
     "unavailableTitle": "这圈回声暂时没有抵达。",
-    "unavailableToken": "链上作品存在，但当前无法从两个独立网关取得一致的永久档案。请稍后重试；配方与所有权不会因此改变。",
-    "unavailableOrigin": "来源钱包已经固定，但链上或永久网关暂时没有返回可核验的完整作品。系统不会用临时数据替代。",
+    "unavailableToken": "作品在链上存在，但它的永久档案暂时读不全。请稍后再试，作品内容和归属不会因此改变。",
+    "unavailableOrigin": "来源钱包已经找到，但完整的作品资料暂时读不到。请稍后再试，我们不会用临时内容代替。",
     "backToPond": "返回池塘",
     "viewArchive": "查看我的档案",
     "player": {
@@ -774,9 +826,9 @@
       "action": "{state, select, playing {暂停} paused {继续} ended {重新播放} error {重新载入} other {播放完整作品}}",
       "start": "从第一圈涟漪开始",
       "part": "第 {index} / 36 段",
-      "loaded": "已取得 {loaded} / {total} 个唯一片段",
-      "crossfade": "60ms 等功率衔接 · 无自动播放",
-      "errorDefault": "Pond Echo 播放器发生未知错误"
+      "loaded": "已加载 {loaded} / {total} 段声音",
+      "crossfade": "声音首尾相接，点击后才会播放",
+      "errorDefault": "暂时播放不了，请稍后再试"
     },
     "recipe": {
       "title": "声音航图",
@@ -785,6 +837,16 @@
       "order": "36 段声音播放顺序",
       "playing": "正在播放",
       "copiedFull": "完整 36 位配方已复制"
+    },
+    "proof": {
+      "origin": "原始创作者钱包",
+      "onchain": "链上记录",
+      "contract": "合约地址",
+      "number": "作品编号",
+      "recordAddress": "作品资料地址",
+      "record": "作品资料编号",
+      "clips": "声音片段清单",
+      "player": "永久播放器"
     }
   },
   "titles": {
@@ -795,6 +857,7 @@
     "echoUnavailable": "Pond Echo 暂不可用",
     "editionPending": "制作中的唱片",
     "artistName": "叶禹含",
+    "original": "原曲",
     "details": "详情"
   },
   "artist": {
@@ -882,10 +945,10 @@
     "copyContract": "复制 {chain} 合约地址",
     "openSingle": "单曲页",
     "play": "播放",
-    "pause": "暂停",
     "expand": "展开链上信息",
     "collapse": "收起链上信息",
-    "collect": "收藏"
+    "collect": "收藏",
+    "stop": "停止"
   },
   "edition": {
     "finalized": "已定稿",

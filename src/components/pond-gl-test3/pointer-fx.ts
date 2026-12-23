@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 import { getRippleTuning } from './water/spike/ripple-tuning';
+import { easeFor } from './frame/frame-math';
+import { FRAME_ORDER, subscribePondFrame } from './frame/pond-frame';
 
 /** 普通 Track 球与独立 ECHO 访客共享的最小深度投影边界。 */
 export interface VisualDepthNode {
@@ -129,14 +131,13 @@ export function usePointerFx(active: boolean, captureWheel = true): void {
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerout', onLeave, { passive: true });
     window.addEventListener('wheel', onWheel, { passive: false });
-    let raf = 0;
     let lastFrameAt = performance.now();
-    const loop = () => {
-      const now = performance.now();
+    const advance = (now: number, steps: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
       lastFrameAt = now;
-      mx += ((inside ? mxTarget : 0) - mx) * 0.12;
-      my += ((inside ? myTarget : 0) - my) * 0.12;
+      const ease = easeFor(0.12, steps);
+      mx += ((inside ? mxTarget : 0) - mx) * ease;
+      my += ((inside ? myTarget : 0) - my) * ease;
       // 滚轮只改变目标；这里用独立的单位/秒速度推进，输入停止后仍会走完剩余距离。
       const tuning = getRippleTuning();
       const maxSpeed = Math.max(0.001, tuning.scrollMaxSpeed);
@@ -163,9 +164,8 @@ export function usePointerFx(active: boolean, captureWheel = true): void {
           shiftVelocity = 0;
         }
       }
-      raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    const unsubscribe = subscribePondFrame(advance, FRAME_ORDER.input);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerout', onLeave);
@@ -173,7 +173,7 @@ export function usePointerFx(active: boolean, captureWheel = true): void {
       touchEvents.forEach((name) => window.removeEventListener(name, onTouch, true));
       window.removeEventListener('gesturestart', onGesture); window.removeEventListener('gesturechange', onGesture);
       updatePinchCount(0);
-      cancelAnimationFrame(raf);
+      unsubscribe();
       shiftVelocity = 0;
     };
   }, [active, captureWheel]);

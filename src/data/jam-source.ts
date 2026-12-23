@@ -24,6 +24,11 @@ export async function fetchSounds(): Promise<Sound[]> {
   return data.sounds;
 }
 
+/** 服务端拒绝保存录音；status 决定要不要重试（4xx 重试也没用）。 */
+export class ScoreSaveError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 export async function saveScore(
   token: string,
   data: SaveScoreRequest,
@@ -38,7 +43,7 @@ export async function saveScore(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: '保存失败' }));
-    throw new Error(err.error ?? '保存失败');
+    throw new ScoreSaveError(res.status, err.error ?? '保存失败');
   }
   return res.json();
 }

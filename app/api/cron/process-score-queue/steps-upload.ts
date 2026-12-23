@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/src/lib/supabase';
-import { uploadBuffer, resolveArUrl } from '@/src/lib/arweave';
+import { assertUploadFunded, uploadBuffer, resolveArUrl } from '@/src/lib/arweave';
 import { attestPermanentResource } from '@/src/lib/permanent-core/attestation';
 import { sha256Hex } from '@/src/lib/score-package';
 import { isSoundKey } from '@/src/lib/sound-set';
@@ -47,6 +47,7 @@ export async function uploadAndVerifyJson(
   }
   if (state !== 'none') throw new Error(`CRITICAL: ${kind} 上传状态损坏：${state}`);
 
+  await assertUploadFunded(identity.bytes);
   if (!await writeUploadState(row.id, leaseOwner, kind, identity, 'uploading')) return false;
   let uploadedTxId: string;
   try {

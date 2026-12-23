@@ -14,7 +14,9 @@ function recordingSession(t) {
   class TestAudio extends EventTarget {
     currentTime = 0;
     duration = 780;
-    pause() {}
+    paused = false;
+    ended = false;
+    pause() { this.paused = true; }
   }
   const { PlayerProvider } = load('src/components/player/PlayerProvider.tsx', {
     react,
@@ -24,6 +26,7 @@ function recordingSession(t) {
       playTrackSources: async (_, [source]) => source,
     },
     './playback-focus': { requestPlaybackFocus() {}, subscribePlaybackFocus() {} },
+    './session/audio-events': load('src/components/player/session/audio-events.ts', {}),
   }, { Audio: TestAudio });
   const player = PlayerProvider({});
   const { useRecorder } = load('src/hooks/useRecorder.ts', {
@@ -98,6 +101,36 @@ test('手动停止使用归零前的播放位置结束仍按住的键', async (t
   assert.equal(audio.currentTime, 0);
   assert.equal(recordings.length, 1);
   assert.equal(recordings[0].events[0].duration, 7000);
+});
+
+test('拔耳机或来电时系统暂停：录音按当时位置收尾，只保存一次', async (t) => {
+  const { player, recorder, recordings } = recordingSession(t);
+  await player.toggle({ id: 'track' });
+  const audio = player.getAudioElement();
+  audio.paused = false;
+  audio.currentTime = 30;
+  recorder.recordKeyDown('a');
+  audio.currentTime = 32;
+  audio.paused = true;
+  audio.dispatchEvent(new Event('pause'));
+  audio.dispatchEvent(new Event('pause'));
+  assert.equal(recordings.length, 1);
+  assert.equal(recordings[0].events[0].duration, 2000);
+});
+
+test('自然播完时先到的 pause 不当成中断；播放中途断流也会保存录音', async (t) => {
+  const { player, recordings } = recordingSession(t);
+  await player.toggle({ id: 'track' });
+  const audio = player.getAudioElement();
+  audio.currentTime = 780; audio.paused = true; audio.ended = true;
+  audio.dispatchEvent(new Event('pause'));
+  assert.equal(recordings.length, 0);
+  audio.dispatchEvent(new Event('ended'));
+  assert.equal(recordings.length, 1);
+  audio.paused = false; audio.ended = false;
+  await player.toggle({ id: 'other' });
+  audio.dispatchEvent(new Event('error'));
+  assert.equal(recordings.length, 2);
 });
 
 test('保存仍拒绝无效时间和超过既有大小限制的请求', async () => {

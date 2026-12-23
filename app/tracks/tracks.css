@@ -5,8 +5,16 @@
 
 /* 原曲订单页继续复用这一组克制的基础样式。 */
 .material-catalog:not(.track-archive) {
+  /* 步骤圆圈等共用部件要用的颜色；缺了它们，已完成的“✓”会看不见 */
+  --track-ink: #101d19;
+  --track-paper: #eee7d8;
+  --track-muted: #b2baac;
+  --track-faint: #8d9e90;
+  --track-brass: #cfb18a;
+  --track-line: rgba(210, 216, 193, .16);
   min-height: 100svh;
-  padding: 30px clamp(20px, 5vw, 84px) 64px;
+  /* 顶栏固定在最上方，内容从它下面开始 */
+  padding: 84px clamp(20px, 5vw, 84px) 64px;
   background: #111b19;
   color: #e5e3d8;
   font-family: var(--p11-font-body);
@@ -26,11 +34,14 @@
   letter-spacing: .13em;
 }
 
+.material-header a { display: inline-flex; min-height: 44px; align-items: center; }
+.material-mint > ul { margin: 16px 0 0; padding: 0; list-style: none; }
+.material-mint > ul a { display: flex; min-height: 48px; align-items: center; border-bottom: 1px solid rgba(82, 97, 91, .34); color: #d8dfca; font-size: 14px; text-decoration: none; }
 .material-header a,
 .material-provenance a { color: #c4ccb8; text-decoration: none; }
 
 .material-intro {
-  padding: 40px 0 24px;
+  padding: 20px 0 24px;
   border-bottom: 1px solid rgba(82, 97, 91, .34);
 }
 
@@ -70,7 +81,7 @@
 
 .material-uri {
   overflow-wrap: anywhere;
-  font: 10px/1.9 var(--p11-font-mono);
+  font: 11px/1.9 var(--p11-font-mono);
 }
 
 .material-network-choice { display: flex; gap: 20px; margin-bottom: 20px; }
@@ -93,11 +104,12 @@
 @media (hover: hover) and (pointer: fine) {
   .material-header a:hover,
   .material-provenance a:hover { color: #eff0dd; }
+  .material-mint > ul a:hover { color: #eff0dd; }
   .material-collect:not(:disabled):hover { border-color: #d3dfbf; background: rgba(211, 223, 191, .08); }
 }
 
 @media (max-width: 680px) {
-  .material-catalog:not(.track-archive) { padding-top: 20px; }
+  .material-catalog:not(.track-archive) { padding-top: 76px; }
   .material-header { gap: 12px; }
   .material-header span { font-size: 11px; }
 }

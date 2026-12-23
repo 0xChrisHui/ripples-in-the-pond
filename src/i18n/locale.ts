@@ -37,15 +37,28 @@ function withChineseFallback(base: Tree, over: Tree): Tree {
 }
 
 let english: Messages | null = null;
+let englishRequest: Promise<Messages> | null = null;
 
 /** 中文随页面下发；英文词典按需加载，只有选了英文才下载 */
 export async function loadMessages(locale: Locale): Promise<Messages> {
   if (locale === 'zh') return zh;
-  if (!english) {
-    const en: Messages = (await import('./messages/en.json')).default;
+  if (english) return english;
+  // 预载与水合后的正式加载共用同一个请求；失败则清掉，下次可以重来
+  englishRequest ??= import('./messages/en.json').then((module) => {
+    const en: Messages = module.default;
     english = withChineseFallback(zh as unknown as Tree, en as unknown as Tree) as unknown as Messages;
-  }
-  return english;
+    return english;
+  }).catch((error: unknown) => { englishRequest = null; throw error; });
+  return englishRequest;
+}
+
+/**
+ * 选过英文的用户：脚本一执行就开始下载英文词典，不等水合完成。
+ * 只是提前下载，首帧仍固定中文（与静态 HTML 一致），何时切换由 LocaleProvider 决定。
+ */
+export function preloadSavedLocale(): void {
+  if (typeof document === 'undefined' || readLocaleCookie() === DEFAULT_LOCALE) return;
+  loadMessages('en').catch(() => { /* 正式加载时会再试一次并报错 */ });
 }
 
 /** 渲染用：英文只在已加载后才会被选中，未加载时回落中文 */

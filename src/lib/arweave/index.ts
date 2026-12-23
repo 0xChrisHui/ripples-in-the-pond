@@ -7,5 +7,7 @@ export {
   resolveArUrl,
   fetchFromArweave,
   uploadBuffer,
+  assertUploadFunded,
+  UploadNotStartedError,
 } from './core';
 export type { ArweaveGateway, UploadResult } from './core';

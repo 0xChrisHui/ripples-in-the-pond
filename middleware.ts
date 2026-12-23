@@ -12,6 +12,7 @@ import { resolveClientIp } from '@/src/lib/rate-limit/client-ip';
  *   /api/auth/*        — 登录 / 发短信验证码
  *   /api/score/save    — 保存乐谱草稿
  *   /api/airdrop/*     — 空投触发
+ *   /api/score-pack/status — 公开但每次要读多次链，防止耗尽 RPC 额度
  *
  * 不限流：
  *   /api/cron/*   — 已有 CRON_SECRET 保护
@@ -29,6 +30,7 @@ const RATE_LIMITED_PREFIXES = [
   "/api/auth/",
   "/api/score/save",
   "/api/airdrop/",
+  "/api/score-pack/status",
 ];
 
 function shouldRateLimit(pathname: string): boolean {

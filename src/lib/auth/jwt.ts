@@ -67,11 +67,12 @@ export async function signJwt(payload: {
 
 /**
  * 验证 JWT — 签名 + 过期 + jti 不在黑名单
- * @returns payload 或 null（任何验证失败都返回 null）
+ * @returns payload 或 null（凭证无效或已撤销）；黑名单读取失败会抛错
  */
 export async function verifyJwt(
   token: string,
 ): Promise<JwtPayload | null> {
+  let verified: JwtPayload;
   try {
     const key = await getPublicKey();
     const { payload } = await jwtVerify(token, key, {
@@ -82,16 +83,7 @@ export async function verifyJwt(
     const jti = payload.jti;
     if (!jti) return null;
 
-    // 检查黑名单
-    const { data } = await supabaseAdmin
-      .from("jwt_blacklist")
-      .select("jti")
-      .eq("jti", jti)
-      .maybeSingle();
-
-    if (data) return null; // 已撤销
-
-    return {
+    verified = {
       sub: payload.sub!,
       evm: payload.evm as string,
       iss: payload.iss!,
@@ -101,6 +93,16 @@ export async function verifyJwt(
     // 签名无效 / 过期 / 格式错误
     return null;
   }
+
+  // 检查黑名单。查询失败时不能当作“未撤销”放行，也不能返回 null（前端会误把用户登出），
+  // 抛错让接口报服务异常，用户重试即可。
+  const { data, error } = await supabaseAdmin
+    .from("jwt_blacklist")
+    .select("jti")
+    .eq("jti", verified.jti)
+    .maybeSingle();
+  if (error) throw new Error(`登录状态暂时无法核对：${error.message}`);
+  return data ? null : verified;
 }
 
 /**
@@ -112,8 +114,9 @@ export async function revokeJwt(jti: string): Promise<void> {
     Date.now() + 7 * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  await supabaseAdmin.from("jwt_blacklist").upsert(
+  const { error } = await supabaseAdmin.from("jwt_blacklist").upsert(
     { jti, expires_at: expiresAt },
     { onConflict: "jti" },
   );
+  if (error) throw new Error(`撤销登录凭证失败：${error.message}`);
 }

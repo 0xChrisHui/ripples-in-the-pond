@@ -16,6 +16,8 @@ import BgImage from './BgImage';
 import WaterPetals from './decor/WaterPetals';
 import type { GlSim } from './spheres/use-gl-sim';
 import AutoDpr from './auto-dpr';
+import PondFrameDriver from './frame/PondFrameDriver';
+import { usePondQuality } from './frame/quality-store';
 import Track36Visitor from './visitor/Track36Visitor';
 import type { Track36VisitorState } from './visitor/track36-state';
 import { EchoResidentSphere } from './echo-resident/render/EchoResidentSphere';
@@ -78,6 +80,7 @@ export interface PondGLProps {
 export default function PondGL({ flags, glSim, pointerInteractive = true, onPerformanceChange, onHealthChange, visitor,
   resident, scenePresence, reducedSceneMotion = false, onSceneReadyChange, sceneContent }: PondGLProps) {
   const [mountId] = useState(() => `pond-${crypto.randomUUID()}`);
+  const quality = usePondQuality(flags.autoDegrade);
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' && flags.rtt && flags.waterFx) {
       console.warn('[PondGL] rtt 与 waterFx 同时开启：两个 priority-1 渲染器会互相覆盖，请关闭其中一个。');
@@ -108,6 +111,8 @@ export default function PondGL({ flags, glSim, pointerInteractive = true, onPerf
     return () => window.clearTimeout(timer);
   }, [active, reportHealth, webGlAvailable]);
   useWakeField(flags.wakeSpheres && flags.glSpheres && !!glSim); // L4：尾波扰球开 → 挂涟漪场（与花瓣层 refcount 共享）
+  // 球 / 水面 / RTT / 扭曲等需逐帧动画；仅基调 / 背景图时按需渲一次省帧
+  const animated = flags.glSpheres || flags.water || flags.rtt || flags.waterFx || flags.floatMotes || flags.waterPlants || flags.reefStones || flags.crystalPillars;
   if (!active) return null;
   // J1：真没 WebGL → 不挂 Canvas，直接铺夜塘兜底（不白屏）
   if (!webGlAvailable) {
@@ -126,15 +131,15 @@ export default function PondGL({ flags, glSim, pointerInteractive = true, onPerf
       <GLErrorBoundary fallback={<SceneCover artDir={flags.artDir} visible />} onError={() => reportHealth('error')}>
         <Canvas
           orthographic
-          // 球 / 水面 / RTT / 扭曲 需逐帧动画 → always；仅基调 / 背景图时 demand（只渲一次省帧）
-          frameloop={flags.glSpheres || flags.water || flags.rtt || flags.waterFx || flags.floatMotes || flags.waterPlants || flags.reefStones || flags.crystalPillars ? 'always' : 'demand'}
-          dpr={[1, 2]} // DPR cap 2（性能预算）
+          frameloop={animated ? 'never' : 'demand'} // never = 由 PondFrameDriver 按限帧后的时钟推进
+          dpr={quality.dpr} // 上限 2；降级后重渲染也沿用当前档，不回最高档
           gl={gl}
           // manual:true 恒定——base/水面走裁剪空间不用相机；球开时 SphereInstances 自己配像素相机。
           // 不再随 glSpheres 改 key 重挂 Canvas（重挂泄漏 context），切球只挂/卸 SphereInstances 这个 mesh
           camera={{ manual: true, position: [0, 0, 10], near: -1000, far: 1000 }}
         >
           <GlHealthReporter report={reportHealth} />
+          {animated && <PondFrameDriver />}
           {/* 背景图（renderOrder -2，最底）与纯色基调互斥：bgImage 开时不画 BaseTone */}
           {flags.bgImage && (
             <Suspense fallback={null}>
@@ -162,13 +167,13 @@ export default function PondGL({ flags, glSim, pointerInteractive = true, onPerf
           {/* H1 spike：RTT 验证全屏盖在最上（renderOrder 10），隔离实验、默认关 */}
           {flags.rtt && <RttSpike />}
           {/* H2/H3：扭曲水面——渲真场景进 FBO 全屏折射扭曲 + 水位遮罩（接管渲染循环，返回 null） */}
-          {flags.waterFx && <WaterDistort debug={flags.waterDbg} glSim={glSim} visitor={visitor} resident={resident?.runtime}
+          {flags.waterFx && <WaterDistort debug={flags.waterDbg} glSim={glSim} visitor={visitor} resident={resident?.runtime} scenePresence={scenePresence}
             glSpheres={flags.glSpheres} sphereDrift={flags.sphereDrift} depthModel={flags.depthModel} sphereShadow={flags.sphereShadow}
             shadowOcclude={flags.shadowOcclude} shadowGlow={flags.shadowGlow} shadowContact={flags.shadowContact} caustics={flags.caustics}
             waterZoom={flags.waterZoom} pondFloor={flags.pondFloor} moonReflect={flags.moonReflect}
             pointerInteractive={pointerInteractive && sceneReady} presentationReady={sceneReady} onCompositeReady={reportCompositeReady} />}
-          {/* J3：低 FPS 自动降 DPR 保流畅（仅测时长 + setDpr，不渲染） */}
-          {flags.autoDegrade && <AutoDpr onPerformanceChange={onPerformanceChange} />}
+          {/* J3：低 FPS 自动降画质（仅测帧率，档位在 quality-store，不渲染） */}
+          {flags.autoDegrade && <AutoDpr degraded={quality.degraded} onPerformanceChange={onPerformanceChange} />}
         </Canvas>
       </GLErrorBoundary>
       {/* 水面花瓣层（2D overlay，z-10 在 GL 之上）：出水球用 project() 抠洞 → 球盖花瓣。headless 跟随同源涟漪 */}

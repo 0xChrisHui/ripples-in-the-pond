@@ -21,6 +21,10 @@ export async function reconcileMaterialMints(limit = 10, maxPages = 10) {
         const finalized = await supabaseAdmin.rpc('finalize_material_order', { p_order_id: row.order_id,
           p_version: row.version, p_worker: worker, p_proof: result.proof });
         if (finalized.error) throw finalized.error;
+      } else if (result.state === 'expired') {
+        const expired = await supabaseAdmin.rpc('expire_material_order', { p_order_id: row.order_id, p_worker: worker,
+          p_version: row.version, p_max_deadline: result.deadline });
+        if (expired.error) throw expired.error;
       } else {
         const updated = await supabaseAdmin.rpc('defer_material_reconcile', { p_order_id: row.order_id, p_worker: worker,
           p_version: row.version, p_cursor: result.nextCursor, p_state: result.state });

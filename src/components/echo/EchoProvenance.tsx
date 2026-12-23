@@ -8,21 +8,21 @@ export default function EchoProvenance({ echo }: { echo: EchoViewData }) {
   const t = useTranslations('echo');
   const properties = echo.metadata.properties;
   const entries: ProvenanceEntry[] = [
-    { id: 'origin', label: 'Origin wallet', value: echo.originWallet,
-      source: 'PondEchoes.originWalletOf', href: `${echo.explorerUrl}#readContract` },
-    { id: 'owner', label: 'Current owner', value: echo.owner,
-      source: 'PondEchoes.ownerOf', href: `${echo.explorerUrl}#readContract` },
-    { id: 'contract', label: 'P14 contract', value: echo.contractAddress,
+    { id: 'origin', label: t('proof.origin'), value: echo.originWallet,
+      source: t('proof.onchain'), href: `${echo.explorerUrl}#readContract` },
+    { id: 'owner', label: t('owner'), value: echo.owner,
+      source: t('proof.onchain'), href: `${echo.explorerUrl}#readContract` },
+    { id: 'contract', label: t('proof.contract'), value: echo.contractAddress,
       source: echo.network, href: echo.explorerUrl },
-    { id: 'token', label: 'Token ID', value: echo.tokenId, displayValue: `#${echo.tokenId}`,
-      source: 'Pond Echoes ERC-721', copyable: false },
-    { id: 'uri', label: 'tokenURI', value: echo.tokenUri,
-      source: 'PondEchoes.tokenURI', href: `${echo.verifiedGateways[0]}/${echo.metadataTxId}` },
-    { id: 'metadata', label: 'Metadata txid', value: echo.metadataTxId,
+    { id: 'token', label: t('proof.number'), value: echo.tokenId, displayValue: `#${echo.tokenId}`,
+      source: t('proof.onchain'), copyable: false },
+    { id: 'uri', label: t('proof.recordAddress'), value: echo.tokenUri,
+      source: t('proof.onchain'), href: `${echo.verifiedGateways[0]}/${echo.metadataTxId}` },
+    { id: 'metadata', label: t('proof.record'), value: echo.metadataTxId,
       source: t('gatewaysMatch', { count: echo.verifiedGateways.length }), href: `${echo.verifiedGateways[0]}/${echo.metadataTxId}` },
-    { id: 'manifest', label: 'Clip manifest', value: properties.clipManifest,
+    { id: 'manifest', label: t('proof.clips'), value: properties.clipManifest,
       source: t('permanentMetadata'), href: `${echo.verifiedGateways[0]}/${properties.clipManifest.slice(5)}` },
-    { id: 'decoder', label: 'Permanent Decoder', value: echo.metadata.animation_url,
+    { id: 'decoder', label: t('proof.player'), value: echo.metadata.animation_url,
       source: t('permanentMetadata'), href: echo.metadata.animation_url.replace('ar://', `${echo.verifiedGateways[0]}/`) },
   ];
   return <ProvenanceLedger entries={entries} />;

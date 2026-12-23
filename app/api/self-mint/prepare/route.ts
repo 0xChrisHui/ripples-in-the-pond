@@ -1,3 +1,4 @@
+import { safeMessage } from '@/src/lib/score-pack/redact';
 import { randomBytes } from 'node:crypto';
 import { after } from 'next/server';
 import { getConfiguredScoreAddress, getChainDefinition } from '@/src/lib/chain/multichain/registry';
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     if (!row) throw new Error('prepare RPC 未返回订单');
     after(async () => {
       try { await runSelfMintAssetOrder(row.order_id); }
-      catch (caught) { console.error('[self-mint-assets]', caught); }
+      catch (caught) { console.error('[self-mint-assets]', safeMessage(caught)); }
     });
     return Response.json({
       orderId: row.order_id,

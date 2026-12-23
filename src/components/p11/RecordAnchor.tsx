@@ -24,6 +24,8 @@ type Props = {
   playingActionLabel?: string;
   allowBusyAction?: boolean;
   loadingActionLabel?: string;
+  /** 出错时按钮实际做的事；不传则为“重试” */
+  errorActionLabel?: string;
   compact?: boolean;
   /** 唱片中央叠一个播放/加载/重试图标，让“点这里”一眼可见。 */
   playCue?: boolean;
@@ -44,6 +46,7 @@ export default function RecordAnchor({
   playingActionLabel,
   allowBusyAction = false,
   loadingActionLabel,
+  errorActionLabel,
   compact = false,
   playCue = false,
 }: Props) {
@@ -55,7 +58,8 @@ export default function RecordAnchor({
   const actionDisabled = disabled || (isBusy && !allowBusyAction);
   const showsEclipse = isPlaying && eclipseVisual != null;
   const actionLabel = isPlaying ? playingActionLabel ?? t('state.playing.action')
-    : isBusy ? loadingActionLabel ?? t('state.loading.action') : copy.action;
+    : isBusy ? loadingActionLabel ?? t('state.loading.action')
+      : state === 'error' ? errorActionLabel ?? copy.action : copy.action;
 
   return (
     <section

@@ -37,7 +37,8 @@ export async function GET(request: Request) {
         sounds: snapshot.soundBalances.map((s) => ({ id: s.id.toString(), balance: s.balance.toString() })),
       },
       order: order ? publicPackOrder(order) : null,
-    });
+      // 对所有人内容相同，短缓存即可挡住重复读链；浏览器自己不缓存，进度不会滞后。
+    }, { headers: { 'Cache-Control': 'public, max-age=0, s-maxage=5' } });
   } catch (error) {
     return packErrorResponse(error);
   }

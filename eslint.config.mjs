@@ -23,6 +23,8 @@ const eslintConfig = defineConfig([
     "reviews/evidence/**/edge-profile/**",
     // 项目统一临时目录（缓存隔离、诊断产物，不属于源码）
     ".tmp/**",
+    // 本机归档的旧工作区（不入 git）
+    ".local-archive/**",
     // Foundry 项目（Solidity + OZ 库自带的 JS 测试）
     "contracts/**",
     // 第三方参考代码（Patatap 等）

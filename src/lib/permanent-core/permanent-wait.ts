@@ -4,6 +4,8 @@ const MIN_DELAY_MS = 60_000;
 const MAX_DELAY_MS = 15 * 60_000;
 const MAX_WAIT_MS = 2 * 60 * 60_000;
 const MAX_RETRY = 3;
+/** 原子订单的退避：第 1、2 次较快，之后固定 10 分钟；计数停在 2，领取函数只认小于 3 的订单。 */
+const ATOMIC_RETRY_DELAYS_MS = [60_000, 3 * 60_000, 10 * 60_000];
 
 /** 仅网关暂不可读属于等待，身份冲突不能使用此类型。 */
 export class PermanentResourcePendingError extends Error {
@@ -53,7 +55,8 @@ type QueueErrorUpdate = Partial<Pick<ScoreMintQueueRow,
 >> & { failure_kind?: ScoreFailureKind | null };
 
 type QueueErrorRow = Pick<ScoreMintQueueRow, 'retry_count' | 'created_at'
-  | 'events_upload_state' | 'package_upload_state' | 'metadata_upload_state'>;
+  | 'events_upload_state' | 'package_upload_state' | 'metadata_upload_state'>
+  & Partial<Pick<ScoreMintQueueRow, 'issuance_mode'>>;
 
 function permanentWaitAgeMs(uploadStartedAt: string | null, createdAt: string, nowMs: number): number {
   const usable = (time: number) => Number.isFinite(time) && time <= nowMs + 60_000;
@@ -69,7 +72,7 @@ export function scoreQueueErrorDecision(
   row: QueueErrorRow,
   nowMs: number,
   uploadStartedAt: string | null = null,
-): { waiting: boolean; update: QueueErrorUpdate } {
+): { waiting: boolean; stalled: boolean; update: QueueErrorUpdate } {
   const message = error instanceof Error ? error.message : String(error);
   const ageMs = permanentWaitAgeMs(uploadStartedAt, row.created_at, nowMs);
   const critical = message.startsWith('CRITICAL');
@@ -86,6 +89,14 @@ export function scoreQueueErrorDecision(
     lease_expires_at: waiting ? new Date(nowMs + delayMs).toISOString() : null,
     updated_at: new Date(nowMs).toISOString(),
   };
+  // 原子订单占着全局唯一编号，判失败会堵住后面所有人。它的发送结果不明一律抛 CRITICAL；
+  // 其余错误要么发生在发送前，要么只是只读核对失败，退避后重试不会重复发行。
+  if (!waiting && !critical && !uploadUnknown && row.issuance_mode === 'atomic') {
+    const failures = Math.min(row.retry_count, ATOMIC_RETRY_DELAYS_MS.length - 1);
+    update.retry_count = Math.min(row.retry_count + 1, MAX_RETRY - 1);
+    update.lease_expires_at = new Date(nowMs + ATOMIC_RETRY_DELAYS_MS[failures]).toISOString();
+    return { waiting, stalled: failures === ATOMIC_RETRY_DELAYS_MS.length - 1, update };
+  }
   if (!waiting) {
     update.retry_count = critical ? row.retry_count : row.retry_count + 1;
     if (critical || update.retry_count >= MAX_RETRY) {
@@ -93,5 +104,5 @@ export function scoreQueueErrorDecision(
       update.failure_kind = critical ? 'manual_review' : 'safe_retry';
     }
   }
-  return { waiting, update };
+  return { waiting, stalled: false, update };
 }

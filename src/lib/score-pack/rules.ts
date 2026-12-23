@@ -22,7 +22,7 @@ const TRANSITIONS: Record<PackOrderStatus, readonly PackOrderStatus[]> = {
   awaiting_wallet: ['submitted_unknown', 'confirming', 'opened', 'abandoned'],
   unsent: ['submitted_unknown', 'queued', 'opened', 'reverted', 'abandoned'],
   submitted_unknown: ['confirming', 'opened', 'reverted', 'unsent', 'abandoned'],
-  confirming: ['opened', 'reverted', 'submitted_unknown'],
+  confirming: ['opened', 'reverted', 'submitted_unknown', 'abandoned'],
   opened: [],
   reverted: [],
   abandoned: [],

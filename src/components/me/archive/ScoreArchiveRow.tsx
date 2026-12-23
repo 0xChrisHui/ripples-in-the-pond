@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useTrackTitle } from '@/src/i18n/content/use-track-title';
 import type { OwnedScoreNFT } from '@/src/types/jam';
 import { ownedScoreHref } from '@/src/hooks/me/archive/score-route';
 import { usePondTransition } from '@/src/components/pond-shell/pond-transition';
@@ -20,7 +21,7 @@ type Props = { score: OwnedScoreNFT; index: number; ownerKey: string };
 
 /** 只有稳定 Token 行增强为锚点；其余状态始终保留普通链接语义。 */
 export default function ScoreArchiveRow({ score, index, ownerKey }: Props) {
-  const t = useTranslations('me');
+  const t = useTranslations('me'), trackTitle = useTrackTitle()(score.trackTitle);
   const rowRef = useRef<HTMLElement>(null);
   const pendingRef = useRef(false);
   const [pending, setPending] = useState(false);
@@ -40,7 +41,7 @@ export default function ScoreArchiveRow({ score, index, ownerKey }: Props) {
   const networkLabel = score.chainId === 11155111 ? 'Sepolia'
     : score.chainId === 1 ? 'Ethereum' : 'OP';
   const title = isPermanent
-    ? `${networkLabel} · Token #${score.tokenId}` : score.trackTitle;
+    ? `${networkLabel} · Token #${score.tokenId}` : trackTitle;
   const detail = failureDetail(score);
   const action = t(isPermanent ? 'score.open' : score.status === 'failed' ? 'score.viewDetails' : 'score.viewProgress');
 
@@ -88,7 +89,7 @@ export default function ScoreArchiveRow({ score, index, ownerKey }: Props) {
       <p className="me-archive-row__index">{String(index + 1).padStart(2, '0')}</p>
       <div className="me-archive-row__main">
         <h3>{title}</h3>
-        {isPermanent && <p>{score.trackTitle}</p>}
+        {isPermanent && <p>{trackTitle}</p>}
         {isEthereum && !isPermanent && <p>{t('score.ethSelfPaid')}</p>}
       </div>
       <div className="me-archive-row__state">

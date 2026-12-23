@@ -8,6 +8,7 @@ import { getScoreOwner } from './score-fallback';
 import { createScoreProvenance } from './score/metadata';
 import type { ScoreProvenance } from './score/metadata';
 import { getActiveScoreSnapshot } from './score/snapshot-source';
+import { findScoreCreator } from './score/creator-source';
 import { getChainDefinition } from '@/src/lib/chain/multichain/registry';
 import { LEGACY_SCORE_CONTRACT, LEGACY_SCORE_EXPLORER } from './score/legacy-identity';
 import { buildProcessingPlayback, type ProcessingPins } from './score/processing-playback';
@@ -102,15 +103,16 @@ export async function getScoreByTokenId(
     return snapshotFailure(tokenId, null, contract, explorerBaseUrl);
   }
   const eventCount = snapshot.playbackBootstrap.events.length;
+  const creator = await findScoreCreator(snapshot.queueId);
   return {
     state: 'ready', source: 'snapshot', id: String(tokenId), queueId: snapshot.queueId,
     tokenId, queueStatus: 'success', trackTitle: snapshot.trackTitle ?? snapshot.name ?? `Ripples #${tokenId}`,
-    creatorAddress: '', currentHolder: null, coverUrl: snapshot.coverUrl,
+    creatorAddress: creator ?? '', currentHolder: null, coverUrl: snapshot.coverUrl,
     eventCount, permanentEventCount: eventCount, createdAt: null,
     confirmedAt: snapshot.receipt.verifiedAt, mintedAt: snapshot.mintedAt ?? snapshot.receipt.verifiedAt,
     metadataRef: snapshot.metadataRef, manifest: snapshot.manifest,
     playbackBootstrap: snapshot.playbackBootstrap, snapshot: snapshot.receipt,
-    provenance: provenance({ contract, explorerBaseUrl, tokenId, holder: null, metadataRef: snapshot.metadataRef,
+    provenance: provenance({ contract, explorerBaseUrl, tokenId, holder: null, creator, metadataRef: snapshot.metadataRef,
       manifest: snapshot.manifest, tokenUriSource: 'contract' }),
   };
 }

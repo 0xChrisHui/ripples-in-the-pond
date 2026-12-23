@@ -15,7 +15,8 @@ function Addr({ chainId, address }: { chainId: number; address: string }) {
 export default function PackView({ target }: { target: PackTarget }) {
   const t = useTranslations('scorePack');
   const controls = useScorePack(target);
-  const { status } = controls;
+  const { status, loadFailed, refresh } = controls;
+  const tc = useTranslations('common');
   const { chainId } = target;
   const pack = status?.pack;
 
@@ -30,7 +31,12 @@ export default function PackView({ target }: { target: PackTarget }) {
         </Link>
       </header>
 
-      {!status ? <p className="pack-note" role="status">{t('loading')}</p>
+      {!status ? (loadFailed
+        ? <div role="alert">
+          <p className="pack-note">{t('unavailable')}</p>
+          <button type="button" className="score-pack__button" onClick={() => { void refresh(); }}>{tc('retry')}</button>
+        </div>
+        : <p className="pack-note" role="status">{t('loading')}</p>)
         : !status.enabled ? <p className="pack-note">{t('errors.PACK_DISABLED')}</p> : (
           <div className="pack-flow">
             <section className="pack-node" data-kind="key">

@@ -75,7 +75,7 @@ export function useOwnedEchoes(input: {
         if (controller.signal.aborted) return;
         setSlice((current) => ({ ...current, phase: 'error',
           error: current.cached
-            ? `当前链上核对失败；以下为上次链上确认：${errorMessage(error)}`
+            ? '这次没能核对最新归属，下面是上次读到的结果'
             : errorMessage(error),
           warning: [] }));
       }

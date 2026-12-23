@@ -1,30 +1,26 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { ReactNode, RefObject } from 'react';
-import type { GLFlags } from '@/src/components/pond-gl-test3/gl-flags';
-import type { GlHealth } from '@/src/components/pond-gl-test3/PondGL';
-import type { GlSim } from '@/src/components/pond-gl-test3/spheres/use-gl-sim';
-import type { Track36VisitorState } from '@/src/components/pond-gl-test3/visitor/track36-state';
-import type { ResidentEchoFrameInput, ResidentEchoRuntime } from '@/src/types/echo-resident';
+import { useEffect } from 'react';
+import { setPondPace } from '@/src/components/pond-gl-test3/frame/pond-frame';
+import type { PondCanvasProps } from '@/src/features/home-pond/host/PondCanvas';
+import { usePondTransition } from './pond-transition';
+import { pondPaceFor } from './motion/pond-pace';
 
-const PondGL = dynamic(() => import('@/src/components/pond-gl-test3/PondGL'), { ssr: false });
-
-type Props = {
-  sceneContent?: ReactNode;
-  flags: GLFlags;
-  glSim?: GlSim;
-  visitor?: RefObject<Track36VisitorState | null>;
-  resident?: { runtime: ResidentEchoRuntime; getFrameInput: () => ResidentEchoFrameInput };
-  scenePresence?: RefObject<number>;
-  reducedSceneMotion?: boolean;
-  pointerInteractive?: boolean;
-  onHealthChange: (health: GlHealth) => void;
-  onSceneReadyChange?: (ready: boolean) => void;
-  onPerformanceChange?: (degraded: boolean) => void;
-};
+const loadCanvas = () => import('@/src/features/home-pond/host/PondCanvas');
+const PondCanvas = dynamic(loadCanvas, { ssr: false });
+// 脚本一执行就开始下载，不等 React 挂载；期间由加载遮罩盖住，水面出现时间不因拆包推后。
+if (typeof window !== 'undefined') {
+  loadCanvas().catch((error: unknown) => console.warn('[pond] 水面预加载失败，挂载时重试', error));
+}
 
 /** 生产路由唯一的水面所有者；Scene 只能通过属性借用它，不能自行创建 Canvas。 */
-export default function PersistentWaterCore(props: Props) {
-  return <PondGL {...props} />;
+export default function PersistentWaterCore(props: PondCanvasProps) {
+  const transaction = usePondTransition()?.transaction;
+  const pace = pondPaceFor(transaction, props.flags.glSpheres);
+  useEffect(() => {
+    setPondPace(pace);
+    return () => setPondPace('full');
+  }, [pace]);
+  return <PondCanvas {...props} />;
 }

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/src/lib/supabase';
 import { notifyOnce } from '@/src/lib/alerts/once';
+import { redact } from '@/src/lib/score-pack/redact';
 import { PermanentResourcePendingError, scoreQueueErrorDecision } from '@/src/lib/permanent-core/permanent-wait';
 import type { ScoreMintQueueRow, ScoreMintStatus } from '@/src/types/jam';
 
@@ -11,7 +12,7 @@ export async function processOrder(claimedRow: ScoreMintQueueRow, leaseOwner: st
     newStatus = await step();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error('[score-cron] error:', msg);
+    console.error('[score-cron] error:', redact(msg));
 
     let uploadStartedAt: string | null = null;
     if (err instanceof PermanentResourcePendingError && err.arTxIds.length) {
@@ -26,7 +27,7 @@ export async function processOrder(claimedRow: ScoreMintQueueRow, leaseOwner: st
         console.error('[score-cron] 上传账本读取失败，回退订单创建时间:', error);
       }
     }
-    const { waiting, update } = scoreQueueErrorDecision(err, claimedRow, Date.now(), uploadStartedAt);
+    const { waiting, stalled, update } = scoreQueueErrorDecision(err, claimedRow, Date.now(), uploadStartedAt);
 
     let errorUpdate = supabaseAdmin
       .from('score_nft_queue')
@@ -42,7 +43,11 @@ export async function processOrder(claimedRow: ScoreMintQueueRow, leaseOwner: st
       return { result: 'waiting', queueId: claimedId };
     }
     if (update.failure_kind === 'manual_review') {
-      await notifyOnce('score', 'manual-first', 'Score 订单需人工复核', claimedId, 900);
+      // 按订单去重：同一时段第二张出问题的订单也要立刻告警。
+      await notifyOnce('score', `manual-${claimedId}`, 'Score 订单需人工复核', `${claimedId}\n${redact(msg)}`, 21_600);
+    } else if (stalled || update.status === 'failed') {
+      await notifyOnce('score', `stalled-${claimedId}`, stalled ? 'Score 订单反复失败，仍在自动重试' : 'Score 订单已停止重试',
+        `${claimedId}\n${redact(msg)}`, 21_600);
     }
     throw Error(msg);
   }
@@ -54,6 +59,8 @@ export async function processOrder(claimedRow: ScoreMintQueueRow, leaseOwner: st
       status: newStatus,
       updated_at: nowIso,
       last_error: null,
+      // 真正推进到下一步才清零；原地等待不算恢复。
+      ...(newStatus === claimedRow.status ? {} : { retry_count: 0 }),
       ...(keepLease ? {} : { locked_by: null, lease_expires_at: null }),
     })
     .eq('id', claimedId)

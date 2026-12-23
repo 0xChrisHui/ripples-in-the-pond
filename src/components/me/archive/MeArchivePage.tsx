@@ -49,7 +49,9 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
     evmAddress: auth.evmAddress,
     getAccessToken: auth.getAccessToken,
   });
-  const recordsError = [scores.error, echoes.error].filter(Boolean).join('；') || null;
+  // 逐段判断能不能直接显示，避免一段英文原文连累整句
+  const recordsError = [...new Set([scores.error, echoes.error].filter(Boolean)
+    .map((error) => serverText(error, t('errors.records'))))].join('；') || null;
   const archiveReady = Boolean(auth.userId && ownerId === auth.userId);
   const identityPending = !auth.ready || (auth.authenticated && !archiveReady);
   const ownerKey = auth.authenticated && auth.authSource && auth.userId
@@ -72,7 +74,8 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
     ...scores.items.map((item) => ({ kind: 'score' as const, key: `score-${item.queueId}`, item })),
     ...echoes.items.map((item) => ({ kind: 'echo' as const, key: `echo-${item.key}`, item })),
   ], [echoes.items, scores.items]);
-  const recordCount = recordItems.length > 0 || recordsSettled ? recordItems.length : null;
+  const recordsKnown = scores.resolved && (!auth.evmAddress || echoes.resolved);
+  const recordCount = recordItems.length > 0 || recordsKnown ? recordItems.length : null;
   const pendingCount = archiveCount(recordings);
   // 收藏按曲目合并：同一首无论在哪收藏、铸在哪条链，只显示一次（逐条来源见“铸造记录”）。
   const favoriteItems = useMemo(() => materials.items.filter((nft, index, all) => (
@@ -157,7 +160,7 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
               <ArchiveSection id="records" title={t('sections.records')} count={recordCount}
                 loading={archiveLoading(scores) || (Boolean(auth.evmAddress)
                   && (echoes.phase === 'idle' || echoes.phase === 'loading'))}
-                error={recordsError && serverText(recordsError, t('errors.records'))}
+                error={recordsError}
                 warning={echoes.warning.map(msgText).join('；') || null} onRetry={() => { void retry('scores'); void echoes.retry(); }}
                 emptyDescription={t('empty.records')}
                 page={safePages.records} pageCount={pageCounts.records}
@@ -182,7 +185,8 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
                 onPageChange={(page) => changePage('pending', page)}>
                 {recordings.items.slice(pendingStart, pendingStart + ARCHIVE_PAGE_SIZES.pending).map((recording, index) => (
                   <RecordingArchiveRow key={recording.key} recording={recording}
-                    index={pendingStart + index} onQueued={onRecordingQueued} />
+                    index={pendingStart + index} onQueued={onRecordingQueued}
+                    onReupload={() => { void retry('recordings'); }} />
                 ))}
                 {archiveLoading(recordings) && (pendingCount ?? 0) === 0 && <div className="me-archive__skeleton" />}
               </ArchiveSection>
@@ -203,7 +207,10 @@ export default function MeArchivePage({ variant = 'default', onPrepared }: {
               </ArchiveSection>
             </div>
             <MintHistorySection materials={materials.items} scores={scores.items}
-              loading={archiveLoading(materials) || archiveLoading(scores)} />
+              loading={archiveLoading(materials) || archiveLoading(scores)}
+              resolved={materials.resolved && scores.resolved} showOrders={auth.walletCapability.loginEntry === 'external_wallet'}
+              error={materials.error || scores.error ? t('errors.history') : null}
+              onRetry={() => { void retry('materials'); void retry('scores'); }} />
           </div>
         )}
       </div>

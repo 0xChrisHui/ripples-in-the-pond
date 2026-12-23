@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { verifyCronSecret } from "@/src/lib/auth/cron-auth";
 import { acquireOpLock, releaseOpLock } from "@/src/lib/chain/operator-lock";
+import { redact } from "@/src/lib/score-pack/redact";
 import { supabaseAdmin } from "@/src/lib/supabase";
 import { tryConfirmMinting, trySendNew, maybeFinishRound } from "./steps";
 
@@ -15,6 +16,7 @@ import { tryConfirmMinting, trySendNew, maybeFinishRound } from "./steps";
  */
 
 export async function GET(req: NextRequest) {
+  const startedAt = Date.now();
   if (!verifyCronSecret(req)) {
     return NextResponse.json({ error: "无效的 secret" }, { status: 401 });
   }
@@ -57,7 +59,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 步骤 2：抢新 pending → 发交易 → 存 tx_hash → 返回
-    const sent = await trySendNew(round.id);
+    const sent = await trySendNew(round.id, holder, startedAt + 50_000);
     if (sent) return NextResponse.json(sent);
 
     // 没有 pending 了，检查是否轮次完成
@@ -65,9 +67,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ result: "round_check", roundId: round.id });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("[process-airdrop] error:", msg);
+    console.error("[process-airdrop] error:", redact(msg));
     return NextResponse.json(
-      { error: "处理空投失败", detail: msg },
+      { error: "处理空投失败", detail: redact(msg) },
       { status: 500 },
     );
   } finally {

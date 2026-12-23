@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/src/lib/supabase';
+import { fetchAllRows } from '@/src/lib/performance/fetch-all-rows';
 import { ServerTiming } from '@/src/lib/performance/server-timing';
 
 const TOTAL_TRACKS_GOAL = 108;
@@ -29,11 +30,12 @@ async function readScoreMints(): Promise<number> {
 
 async function readParticipants(): Promise<number> {
   const [material, score] = await Promise.all([
-    supabaseAdmin.from('mint_events').select('user_id').is('score_nft_token_id', null),
-    supabaseAdmin.from('score_nft_queue').select('user_id').eq('status', 'success'),
+    fetchAllRows((from, to) => supabaseAdmin.from('mint_events').select('user_id')
+      .is('score_nft_token_id', null).order('id').range(from, to)),
+    fetchAllRows((from, to) => supabaseAdmin.from('score_nft_queue').select('user_id')
+      .eq('status', 'success').order('id').range(from, to)),
   ]);
-  if (material.error || score.error) throw new Error(material.error?.message ?? score.error?.message);
-  const ids = [...(material.data ?? []), ...(score.data ?? [])]
+  const ids = [...material, ...score]
     .map((row) => row.user_id).filter((id): id is string => typeof id === 'string' && id.length > 0);
   return new Set(ids).size;
 }

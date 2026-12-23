@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
       .select('id')
       .eq('user_id', userId)
       .eq('token_id', tokenId)
+      // 唱片也写在这张表里，唱片编号与曲目编号会撞号，必须排除。
+      .is('score_queue_id', null)
       .limit(1)
       .maybeSingle();
 

@@ -16,9 +16,7 @@ import './auth-dialog.css';
  */
 const SEMI_DISABLED = process.env.NEXT_PUBLIC_SEMI_DISABLED === '1';
 
-// 模块级 store + React useSyncExternalStore 标准三件套（subscribe / getSnapshot / getServerSnapshot）。
-// 选模块级而非 Context：① modal 是全站单例 ② 任意非 React 代码也能调 openLoginModal ③ 避免新增
-// Context Provider 占用 components/auth/ 目录文件位。布尔值天然引用稳定，无需 cachedState。
+// 模块级 store + useSyncExternalStore：弹层是全站单例，非 React 代码也能调 openLoginModal。
 let isOpen = false;
 const listeners = new Set<() => void>();
 
@@ -51,6 +49,19 @@ export function closeLoginModal(): void {
   if (!isOpen) return;
   isOpen = false;
   notify();
+}
+
+// 用户主动关掉（×、点背景、Esc）与登录成功后的关闭要分开：前者会作废等登录后再做的动作。
+const dismissListeners = new Set<() => void>();
+
+export function subscribeLoginDismiss(cb: () => void): () => void {
+  dismissListeners.add(cb);
+  return () => { dismissListeners.delete(cb); };
+}
+
+function dismissLoginModal(): void {
+  dismissListeners.forEach((listener) => listener());
+  closeLoginModal();
 }
 
 export default function LoginModal({ externalWalletLoginEnabled }: {
@@ -106,7 +117,7 @@ export default function LoginModal({ externalWalletLoginEnabled }: {
   const keepFocusInside = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      closeLoginModal();
+      dismissLoginModal();
       return;
     }
     if (event.key !== 'Tab') return;
@@ -132,7 +143,7 @@ export default function LoginModal({ externalWalletLoginEnabled }: {
     <div
       className="auth-dialog-backdrop"
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) closeLoginModal();
+        if (event.target === event.currentTarget) dismissLoginModal();
       }}
     >
       <div
@@ -152,7 +163,7 @@ export default function LoginModal({ externalWalletLoginEnabled }: {
           </div>
           <button
             type="button"
-            onClick={closeLoginModal}
+            onClick={dismissLoginModal}
             aria-label={t('close')}
             className="auth-dialog__close"
           >

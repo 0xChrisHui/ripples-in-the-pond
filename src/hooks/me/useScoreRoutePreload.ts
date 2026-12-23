@@ -4,16 +4,15 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import type { OwnedScoreNFT } from '@/src/types/jam';
-import { ownedScoreHref } from './archive/score-route';
+import { scorePrefetchTargets } from './playback/prefetch-targets';
 
-/** 预取真正被导航消费的 RSC；verified snapshot 曲谱随页面数据缓存，不额外下载音频。 */
+/** 预取真正被导航消费的 RSC；verified snapshot 曲谱随页面数据缓存，不额外下载音频。数量有上限。 */
 export function useScoreRoutePreload(active: boolean, scores: readonly OwnedScoreNFT[]) {
   const router = useRouter();
   const scheduled = useRef(new Set<string>());
   useEffect(() => {
     if (!active) return;
-    const hrefs = [...new Set(scores.filter((score) => score.status === 'success'
-      && score.tokenId != null).map(ownedScoreHref))];
+    const hrefs = scorePrefetchTargets(scores);
     let next = 0;
     const timer = window.setInterval(() => {
       const href = hrefs[next++];

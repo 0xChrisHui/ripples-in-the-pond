@@ -34,7 +34,8 @@ export async function markFailed(
 
   // P2-4：manual_review 不可自动恢复 → 发邮件告警（对齐 score 队列；未配 env 静默 log）
   if (kind === 'manual_review') {
-    void sendAlert({
+    // 必须等发送完成：函数返回后实例可能立即冻结，邮件会丢。
+    await sendAlert({
       subject: 'mint_queue manual_review',
       body: [`jobId: ${jobId}`, `error: ${errorMsg}`].join('\n'),
     });

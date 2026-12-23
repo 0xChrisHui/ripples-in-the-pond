@@ -19,6 +19,9 @@ function userRejected(error: unknown): boolean {
   return false;
 }
 
+/** 交易已经发出，只是登记没成功：界面必须提示别重发，不能当成“没有完成”。 */
+export class MintBroadcastError extends Error {}
+
 export type MintGasEstimate = { usd: number; enough: boolean };
 
 export function useEthereumScoreMint() {
@@ -126,8 +129,8 @@ export function useEthereumScoreMint() {
           orderId, digest: plan.voucher.digest, walletAddress, outcome: 'unknown',
         }),
       }).catch(() => undefined);
-      const detail = error instanceof Error ? `；${error.message}` : '';
-      throw new Error(`交易已广播 ${hash}，后台正在按订单恢复${detail}`);
+      console.error('[self-mint] 交易已广播但登记失败', { orderId, hash, error });
+      throw new MintBroadcastError('交易已经发出，后台正在核对');
     } finally {
       planRef.current = null;
     }

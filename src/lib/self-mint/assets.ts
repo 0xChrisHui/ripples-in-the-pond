@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { uploadBuffer, resolveArUrl } from '@/src/lib/arweave';
+import { assertUploadFunded, uploadBuffer, resolveArUrl } from '@/src/lib/arweave';
 import { attestPermanentResource } from '@/src/lib/permanent-core/attestation';
 import { PermanentResourcePendingError } from '@/src/lib/permanent-core/permanent-wait';
 import {
@@ -83,6 +83,7 @@ async function uploadAndVerify(
     }
   }
   if (stored.state !== 'none') throw new Error(`CRITICAL: ${kind} 上传状态损坏`);
+  await assertUploadFunded(identity.bytes);
   if (!await writeUpload(row, owner, kind, identity, 'uploading')) return false;
   try {
     const uploaded = await uploadBuffer(bytes, identity.mime, [

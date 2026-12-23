@@ -22,7 +22,8 @@ forbidPattern(wallet, /useSendTransaction|window\.ethereum/,
   '禁止误用 embedded-wallet 发送接口或绕过 Privy 直接读取注入 provider');
 
 const reconcile = read('src/lib/self-mint/reconcile.ts');
-for (const truth of ['tokenIdByOrderId', 'ScoreRedeemed', 'ownerOf', 'tokenURI']) {
+// P26 R04 起不再读 ownerOf：转手后当前持有人会变，不能推翻已发生的铸造。
+for (const truth of ['tokenIdByOrderId', 'ScoreRedeemed', 'tokenURI', 'hasExpiredUnusedAuthorization']) {
   requirePattern(reconcile, new RegExp(truth), `链上成功真值缺少 ${truth}`);
 }
 forbidPattern(reconcile, /decodeFunctionData|transaction\.to/,
@@ -32,7 +33,7 @@ const reconcileJob = read('src/lib/self-mint/server/reconcile-job.ts');
 requirePattern(reconcileJob, /PermanentResourceUnavailableError[\s\S]*SNAPSHOT_PENDING/,
   '永久网关传播延迟必须保持自动对账，不能误入人工核对');
 const attestation = read('src/lib/permanent-core/attestation.ts');
-requirePattern(attestation, /READ_GATEWAYS[\s\S]*ARWEAVE_AUDIO_GATEWAYS/,
+requirePattern(attestation, /READ_GATEWAYS = ARWEAVE_ATTEST_GATEWAYS/,
   '已验真永久资源必须允许从备用网关恢复读取');
 
 const submission = read('app/api/self-mint/submission/route.ts');

@@ -47,9 +47,15 @@ const modak = Modak({
   preload: false,
 });
 
+const DESCRIPTION = "在水塘中共同演奏，并把一次声音相遇保存为永久唱片。";
+// 分享到微信、X 等处时的大图；唱片页有自己的分享图，会覆盖这里。
+const SHARE_IMAGE = { url: "https://pond-ripple.xyz/share/pond-share.jpg", width: 1200, height: 630, alt: "Ripples in the Pond" };
+
 export const metadata: Metadata = {
   title: "Ripples in the Pond",
-  description: "在水塘中共同演奏，并把一次声音相遇保存为永久唱片。",
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: "Ripples in the Pond", title: "Ripples in the Pond", description: DESCRIPTION, images: [SHARE_IMAGE] },
+  twitter: { card: "summary_large_image", images: [SHARE_IMAGE.url] },
 };
 
 export default function RootLayout({

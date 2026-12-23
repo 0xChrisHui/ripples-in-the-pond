@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { positiveLimit, takeQuota } from '@/src/lib/rate-limit/quota';
+import { resolveClientIp } from '@/src/lib/rate-limit/client-ip';
 import { sendSemiCode } from "@/src/lib/auth/semi-client";
 
 /**
@@ -12,6 +13,8 @@ import { sendSemiCode } from "@/src/lib/auth/semi-client";
  * 换 IP 即可绕过 → 短信轰炸。这里补：
  *   ① E.164 手机号格式校验
  *   ② 按手机号维度独立限流（3 次/号/10 分钟）
+ *   ②b 按来源 IP 独立限流（10 次/10 分钟、40 次/天），防一个人换号刷光全站每日额度；
+ *       线下活动多人共用一个 WiFi 时仍够用
  *   ③ fail-CLOSED —— Upstash 未配置/调用失败宁可拒发也不裸奔（与全站 fail-open 相反）
  */
 
@@ -64,6 +67,18 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       console.error("[send-code] 限流调用失败 → fail-closed 拒绝:", err instanceof Error ? err.message : err);
       return NextResponse.json({ error: "服务暂不可用，请稍后重试" }, { status: 503 });
+    }
+
+    const { ip } = resolveClientIp(req.headers, {
+      EDGE_PROXY_SECRET: process.env.EDGE_PROXY_SECRET,
+      EDGE_PROXY_SECRET_PREVIOUS: process.env.EDGE_PROXY_SECRET_PREVIOUS,
+    });
+    for (const [max, seconds] of [[10, 600], [40, 86_400]] as const) {
+      const byIp = await takeQuota(`sms-ip-${seconds}:${ip}`, max, seconds, false);
+      if (!byIp.allowed) return NextResponse.json({
+        code: byIp.unavailable ? 'SMS_UNAVAILABLE' : 'SMS_IP_LIMIT',
+        error: byIp.unavailable ? '服务暂不可用，请稍后重试' : '当前网络请求验证码过多，请稍后再试',
+      }, { status: byIp.unavailable ? 503 : 429, headers: { 'Retry-After': String(byIp.retryAfter) } });
     }
 
     const quota = await takeQuota('sms', positiveLimit(process.env.SMS_DAILY_BUDGET, 500), 86_400, false);

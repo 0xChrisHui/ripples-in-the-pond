@@ -2,6 +2,8 @@ import 'server-only';
 
 import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/src/lib/supabase';
+import { UploadNotStartedError } from '@/src/lib/arweave';
+import { redact } from '@/src/lib/score-pack/redact';
 import { processSelfMintAsset } from './assets';
 import type { SelfMintOrderRow } from './order';
 
@@ -15,8 +17,19 @@ function releaseLease() {
   return { locked_by: null, lease_expires_at: null, updated_at: new Date().toISOString() };
 }
 
+const UPLOAD_PAUSE_MS = 5 * 60_000;
+
 async function saveFailure(row: SelfMintOrderRow, owner: string, caught: unknown): Promise<never> {
-  const message = caught instanceof Error ? caught.message : String(caught);
+  const message = redact(caught instanceof Error ? caught.message : String(caught));
+  if (caught instanceof UploadNotStartedError) {
+    // 没有上传过任何内容：不消耗重试次数，保留租约五分钟当作退避，恢复后自动继续。
+    const now = Date.now();
+    await supabaseAdmin.from('score_self_mint_orders').update({
+      failure_stage: 'asset_upload', failure_code: 'UPLOAD_PAUSED', last_error: message.slice(0, 2000),
+      lease_expires_at: new Date(now + UPLOAD_PAUSE_MS).toISOString(), updated_at: new Date(now).toISOString(),
+    }).eq('id', row.id).eq('locked_by', owner);
+    throw caught;
+  }
   const retryCount = row.retry_count + 1;
   const resultUnknown = message.includes('CRITICAL') || message.includes('结果未知');
   const exhausted = !resultUnknown && retryCount >= 5;

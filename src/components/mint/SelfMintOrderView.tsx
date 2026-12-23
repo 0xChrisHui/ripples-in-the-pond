@@ -9,57 +9,57 @@ import { useAuth } from '@/src/hooks/useAuth';
 import { useEthereumScoreMint, type MintGasEstimate } from '@/src/hooks/useEthereumScoreMint';
 import { forgetMintHash, readMintHash, recoverMintHash } from '@/src/lib/self-mint/client-hash';
 import { trackOnce } from '@/src/lib/analytics/umami';
-import { useServerText } from '@/src/i18n/use-server-text';
 import { useLocaleSwitch } from '@/src/i18n/LocaleProvider';
 import { HTML_LANG } from '@/src/i18n/locale';
 import ReconnectMintWallet from './ReconnectMintWallet';
 import MintOrderFacts from './MintOrderFacts';
+import MintOrderUnread, { MintSignInAgain } from './archive/MintOrderUnread';
+import { fetchWithAuth } from '@/src/lib/fetch-with-auth';
 import { useMintDialogFocus } from './hooks/useMintDialogFocus';
 import { useSerialRefresh } from './hooks/useSerialRefresh';
+import { mintFailure, useMintErrors, type ViewError } from './hooks/useMintErrors';
 import { formatGasUsd, selfMintCopyKey, type PublicOrder } from './self-mint-copy';
 import './self-mint-status.css';
-/** key：英文模式显示的前端文案；server：服务端/钱包原文，中文模式照旧显示（P19 F5） */
-type ViewError = { key: 'readFailed' | 'gasFailed' | 'sendFailed' | 'recoverFailed' | 'releaseFailed'; server?: string };
-const failure = (key: ViewError['key'], caught: unknown): ViewError => ({ key, server: caught instanceof Error ? caught.message : undefined });
 export default function SelfMintOrderView({ orderId, onClose }: {
   orderId: Hex; onClose: () => void;
 }) {
-  const t = useTranslations('selfMint'), tc = useTranslations('common'), serverText = useServerText();
+  const t = useTranslations('selfMint');
+  const { readError, setReadError, actionError, setActionError, afterRead, errorText } = useMintErrors();
   const auth = useAuth(), { locale } = useLocaleSwitch();
   const getAccessToken = auth.getAccessToken;
   const { prepareOrder, sendOrder } = useEthereumScoreMint();
   const [order, setOrder] = useState<PublicOrder | null>(null);
-  const [error, setError] = useState<ViewError | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [recoverableHash, setRecoverableHash] = useState<Hex | null>(null);
   const [gasQuote, setGasQuote] = useState<{ orderId: Hex; value: MintGasEstimate } | null>(null);
   const [gasError, setGasError] = useState<ViewError | null>(null);
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef<HTMLElement>(null);
-  const closeRef = useRef(onClose);
-  const busyRef = useRef(busy);
+  const closeRef = useRef(onClose), busyRef = useRef(busy);
   const lastAdvanceKickRef = useRef(0);
   closeRef.current = onClose;
   busyRef.current = busy;
-  const walletAddress = auth.selectedExternalWallet?.address ?? null;
-  const errorText = (value: ViewError) => serverText(value.server, t(`errors.${value.key}`));
+  const walletAddress = auth.selectedExternalWallet?.address ?? null, signedOut = auth.ready && !auth.authenticated;
+  // 先关弹窗再登录：弹窗会锁住键盘焦点，登录框叠在上面没法输入
+  const signIn = () => { onClose(); auth.openLoginModal(); };
 
   useEffect(() => { setRecoverableHash(readMintHash(orderId)); }, [orderId]);
   useEffect(() => { if (order?.status === 'success') trackOnce('mint_success', orderId); }, [order?.status, orderId]);
-  useMintDialogFocus(dialogRef, closeRef, busyRef, Boolean(order || error));
+  useMintDialogFocus(dialogRef, closeRef, busyRef, Boolean(order || readError));
 
   const load = useCallback(async () => {
     const token = await getAccessToken();
     if (!token) throw new Error('登录已失效');
     const query = walletAddress ? `?walletAddress=${encodeURIComponent(walletAddress)}` : '';
-    const response = await fetch(`/api/self-mint/order/${orderId}${query}`, {
+    const response = await fetchWithAuth(`/api/self-mint/order/${orderId}${query}`, {
       headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
     });
     const result = await response.json() as PublicOrder & { error?: string };
     if (!response.ok) throw new Error(result.error ?? '订单读取失败');
     setOrder(result);
     const shouldAdvance = result.status === 'preparing_assets' || result.status === 'submitted'
-      || result.status === 'confirming' || (result.status === 'manual_review' && result.sendAttempted);
+      || result.status === 'confirming'
+      || (['manual_review', 'ready_to_sign'].includes(result.status) && result.sendAttempted);
     if (shouldAdvance && Date.now() - lastAdvanceKickRef.current >= 5_000) {
       lastAdvanceKickRef.current = Date.now();
       void fetch(`/api/self-mint/order/${orderId}/advance`, {
@@ -72,10 +72,11 @@ export default function SelfMintOrderView({ orderId, onClose }: {
     }
     setRecoverableHash(readMintHash(orderId));
     setLastCheckedAt(new Date().toLocaleTimeString(HTML_LANG[locale], { hour12: false }));
-    setError((current) => result.status === 'manual_review' || result.sendAttempted ? current : null);
-  }, [getAccessToken, locale, orderId, walletAddress]);
+    afterRead(result.status);
+  }, [afterRead, getAccessToken, locale, orderId, walletAddress]);
 
-  useSerialRefresh(load, busy, (caught) => { setError(failure('readFailed', caught)); });
+  const readFailed = (caught: unknown) => { setReadError(mintFailure('readFailed', caught)); };
+  useSerialRefresh(load, busy, readFailed);
 
   const loadGas = useCallback(async () => {
     setGasError(null);
@@ -83,35 +84,36 @@ export default function SelfMintOrderView({ orderId, onClose }: {
       const value = await prepareOrder(orderId);
       setGasQuote({ orderId, value });
     } catch (caught) {
-      setGasError(failure('gasFailed', caught));
+      setGasError(mintFailure('gasFailed', caught));
     }
   }, [orderId, prepareOrder]);
 
   async function send() {
     setBusy(true);
-    setError(null);
-    try { if (order) await sendOrder(orderId, order.chainId); await load(); }
-    catch (caught) { setError(failure('sendFailed', caught)); }
+    setActionError(null);
+    try { if (order) await sendOrder(orderId, order.chainId); await load().catch(readFailed); }
+    catch (caught) { setActionError(mintFailure('sendFailed', caught)); }
     finally { setRecoverableHash(readMintHash(orderId)); setBusy(false); }
   }
 
   async function recover() {
     if (!order?.authorizationDigest || !recoverableHash) return;
     setBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       const accessToken = await getAccessToken();
       if (!accessToken) throw new Error('登录已失效');
       await recoverMintHash({ orderId, digest: order.authorizationDigest, txHash: recoverableHash,
         walletAddress: order.recipientAddress, accessToken });
-      await load();
-    } catch (caught) { setError(failure('recoverFailed', caught)); }
+      await load().catch(readFailed);
+    } catch (caught) { setActionError(mintFailure('recoverFailed', caught)); }
     finally { setBusy(false); }
   }
 
   async function release() {
     if (!walletAddress) return;
     setBusy(true);
+    setActionError(null);
     try {
       const token = await getAccessToken();
       if (!token) throw new Error('登录已失效');
@@ -124,7 +126,7 @@ export default function SelfMintOrderView({ orderId, onClose }: {
       if (!response.ok) throw new Error(result.error ?? '暂不能重新选择');
       onClose();
     } catch (caught) {
-      setError(failure('releaseFailed', caught));
+      setActionError(mintFailure('releaseFailed', caught));
       setBusy(false);
     }
   }
@@ -139,6 +141,9 @@ export default function SelfMintOrderView({ orderId, onClose }: {
     && (order.status === 'ready_to_sign' || order.status === 'expired');
   const needsWallet = order && (order.status === 'ready_to_sign' || order.status === 'expired'
     || (order.status === 'failed' && order.retryable));
+  // 还没发出交易、已过期或明确失败时都能放弃；服务端会再核对一次链上，确认安全才放行。
+  const canRelease = !signedOut && order && order.canContinue && !order.sendAttempted && !recoverableHash
+    && (['ready_to_sign', 'expired', 'manual_review'].includes(order.status) || (order.status === 'failed' && order.retryable));
   const assetHref = order && `/score/${order.chainId}/${order.scoreContract.toLowerCase()}/${order.tokenId}`;
   const gasEstimate = gasQuote?.orderId === orderId ? gasQuote.value : null;
 
@@ -146,7 +151,7 @@ export default function SelfMintOrderView({ orderId, onClose }: {
     if (canSend) void loadGas();
   }, [canSend, loadGas]);
 
-  if (!order && !error) return null;
+  if (!order && !readError) return null;
 
   return (
     <div className="self-mint-status" data-p11-theme="archive" data-status={order?.status}
@@ -163,12 +168,9 @@ export default function SelfMintOrderView({ orderId, onClose }: {
           <button type="button" className="self-mint-status__close" aria-label={t('close')}
             disabled={busy} onClick={onClose}>×</button>
         </header>
-        {!order ? <><h2 id="self-mint-title">{t('progress')}</h2>
-          <p className="self-mint-status__loading" role="status">{error ? errorText(error) : t('loading')}</p>
-          {error && <div className="self-mint-status__actions"><button type="button"
-            onClick={() => void load()}>{tc('retry')}</button></div>}
-        </> : <>
-        <p className="self-mint-status__eyebrow">{t('eyebrow', { tokenId: order.tokenId })}</p>
+        {!order ? <MintOrderUnread error={readError && errorText(readError)} signedOut={signedOut}
+          onRetry={() => { void load().catch(readFailed); }} onSignIn={signIn} /> : <>
+        <p className="self-mint-status__eyebrow">{t(order.status === 'success' ? 'eyebrowMinted' : 'eyebrow', { tokenId: order.tokenId })}</p>
         <h2 id="self-mint-title">{copyKey && t(`copy.${copyKey}.title`)}</h2>
         <p className="self-mint-status__lead" aria-live="polite">{copyKey && t(`copy.${copyKey}.detail`, { chain: chainName })}</p>
         <MintOrderFacts order={order} hash={hash} showGas={Boolean(showGas)}
@@ -177,7 +179,9 @@ export default function SelfMintOrderView({ orderId, onClose }: {
           <p className="self-mint-status__notice">{t(walletAddress ? 'walletMismatch'
             : auth.walletsReady ? 'walletNotConnected' : 'walletRestoring')}</p>
         )}
-        {error && <p className="self-mint-status__error" role="alert">{errorText(error)}</p>}
+        {actionError && <p className="self-mint-status__error" role="alert">{errorText(actionError)}</p>}
+        {signedOut ? <MintSignInAgain onSignIn={signIn} />
+          : readError && <p className="self-mint-status__error" role="alert">{errorText(readError)}</p>}
         {gasEstimate && !gasEstimate.enough && <p className="self-mint-status__error" role="alert">
           {t('insufficient')}
         </p>}
@@ -202,11 +206,11 @@ export default function SelfMintOrderView({ orderId, onClose }: {
             </button>
           )}
           {order.status === 'success' && assetHref && <Link href={assetHref}>{t('openWork')}</Link>}
-          {order.status === 'failed' && order.retryable && order.canContinue && (
-            <button type="button" disabled={busy} onClick={() => void release()}>{t('release')}</button>
+          {canRelease && (
+            <button type="button" className={canSend ? 'self-mint-status__quiet' : undefined} disabled={busy} onClick={() => void release()}>{t('release')}</button>
           )}
           <button type="button" className="self-mint-status__quiet" disabled={busy}
-            onClick={() => void load()}>{t('refresh')}</button>
+            onClick={() => { void load().catch(readFailed); }}>{t('refresh')}</button>
           {lastCheckedAt && <small className="self-mint-status__checked">{t('lastChecked', { time: lastCheckedAt })}</small>}
         </div>
         </>}

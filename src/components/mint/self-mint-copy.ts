@@ -38,5 +38,7 @@ export function selfMintCopyKey(order: PublicOrder, busy: boolean): SelfMintCopy
   if (order.status === 'preparing_assets') return `asset.${order.assetStage}`;
   if (order.failureCode === 'SNAPSHOT_PENDING') return 'snapshotPending';
   if (order.status === 'ready_to_sign' && order.sendAttempted) return 'status.manual_review';
+  // 素材没做完就停下的订单从未发过交易，直接告诉用户可以放弃重选。
+  if (order.status === 'manual_review' && !order.sendAttempted) return 'status.failed';
   return `status.${order.status}`;
 }

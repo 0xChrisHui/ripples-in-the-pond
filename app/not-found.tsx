@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import EditionStamp from '@/src/components/p11/EditionStamp';
 import T from '@/src/i18n/T';
 
 export default function NotFound() {
@@ -10,8 +9,7 @@ export default function NotFound() {
       style={{ background: 'radial-gradient(ellipse at 50% 58%, #18201a 0%, var(--p11-ink) 54%)', color: 'var(--p11-bone)' }}
     >
       <section className="relative grid max-w-xl justify-items-center gap-5">
-        <EditionStamp status="failed" detail="404 · NOT FOUND" />
-        <p className="font-mono text-xs tracking-[.24em]" style={{ color: 'var(--p11-brass)' }}>MISSING RECORD</p>
+        <p className="font-mono text-xs tracking-[.24em]" style={{ color: 'var(--p11-brass)' }}>404</p>
         <h1 className="font-[family-name:var(--p11-font-display)] text-5xl font-light leading-none md:text-7xl"><T k="notFound.title" /></h1>
         <p className="max-w-md text-base leading-7" style={{ color: 'var(--p11-muted)' }}>
           <T k="notFound.description" />

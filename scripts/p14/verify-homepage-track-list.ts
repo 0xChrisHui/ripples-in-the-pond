@@ -25,7 +25,7 @@ const unrestrictedPaths = [
   'app/api/cron/process-score-queue/steps-upload.ts',
   'app/api/me/nfts/route.ts',
   'app/api/artist/stats/route.ts',
-  'app/artist/page.tsx',
+  'app/(pond)/artist/page.tsx',
 ];
 for (const path of unrestrictedPaths) {
   const text = source(path);

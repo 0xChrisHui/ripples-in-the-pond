@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAddress } from "viem";
 import { verifySemiCode, getSemiUser, SEMI_NOT_REGISTERED } from "@/src/lib/auth/semi-client";
 import { supabaseAdmin } from "@/src/lib/supabase";
+import { takeQuota } from "@/src/lib/rate-limit/quota";
 import { signJwt } from "@/src/lib/auth/jwt";
 
 /**
@@ -20,6 +21,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "缺少 phone 或 code" },
         { status: 400 },
+      );
+    }
+
+    // 防止对同一手机号反复猜验证码；限额服务故障时放行，由 Semi 自己的限制兜底。
+    const digits = phone.replace(/\D/g, "");
+    const attempts = await takeQuota(`sms-verify:${digits}`, 10, 600, true);
+    if (!attempts.allowed) {
+      return NextResponse.json(
+        { error: "验证码尝试次数过多，请 10 分钟后再试", code: "SMS_VERIFY_LIMIT" },
+        { status: 429, headers: { "Retry-After": String(attempts.retryAfter) } },
       );
     }
 

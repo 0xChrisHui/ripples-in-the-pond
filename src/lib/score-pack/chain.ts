@@ -28,6 +28,17 @@ export async function readOpened(cfg: PackChainConfig, tokenId: bigint): Promise
   });
 }
 
+/** 凭证已过期，且最终确认区块上仍未开包：这张凭证不可能再成功。 */
+export async function isVoucherDead(cfg: PackChainConfig, tokenId: bigint, deadline: number): Promise<boolean> {
+  if (Date.now() < deadline * 1000) return false;
+  const client = getChainPublicClient(cfg.chainId);
+  const block = await client.getBlock({ blockTag: 'finalized' });
+  if (block.number === null || block.timestamp <= BigInt(deadline)) return false;
+  return !await client.readContract({
+    address: cfg.opener, abi: SCORE_PACK_OPENER_ABI, functionName: 'opened', args: [tokenId], blockNumber: block.number,
+  });
+}
+
 export type PackOpenedEvent = {
   txHash: Hex;
   blockNumber: bigint;

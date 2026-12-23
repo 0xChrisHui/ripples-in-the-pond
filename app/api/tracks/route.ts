@@ -13,7 +13,8 @@ const HOMEPAGE_TRACK_WEEK_MAX = 35;
  *
  * Phase 6 B5（finding #7）韧性改造：
  * - ISR 5 分钟（revalidate=300）：DB 抖动也能持续提供缓存
- * - DB 失败返 200 + 空 tracks + X-Degraded header，让前端不崩（首页占位态）
+ * - 重新生成时 DB 失败直接抛错：Next 会继续提供上一份好数据，不会把空列表缓存 5 分钟（P29 D17）
+ * - 只有构建期没有旧数据可用，才返 200 + 空 tracks + X-Degraded header，前端按失败处理
  *   配合 Archipelago tracks 空时显示"正在唤醒群岛..."占位
  */
 
@@ -40,6 +41,7 @@ export async function GET() {
     return timing.response(() => NextResponse.json(res));
   } catch (err) {
     console.error('GET /api/tracks error:', err);
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw err;
     const fallback: TracksListResponse = { tracks: [] };
     const res = timing.response(() => NextResponse.json(fallback, { status: 200 }));
     res.headers.set('X-Degraded', 'tracks-db-error');

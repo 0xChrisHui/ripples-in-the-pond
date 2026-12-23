@@ -34,7 +34,7 @@ function RegisterPrompt() {
 
 type Phase = 'phone' | 'code';
 type ErrorKey = 'invalidPhone' | 'smsDailyLimit' | 'sendFailed' | 'network' | 'codeLength' | 'codeInvalid' | 'loginFailed' | 'noToken';
-/** server：服务器或浏览器给出的原文，中文模式照旧显示；英文模式只显示 key 对应的前端文案 */
+/** server：服务器或浏览器给出的原文；只有看得懂的中文才会显示，否则用 key 对应的前端文案 */
 type LoginError = { key: ErrorKey; server?: string };
 
 /**
@@ -45,6 +45,8 @@ export default function SemiLogin({ onSuccess }: { onSuccess: () => void }) {
   const serverText = useServerText();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
+  /** 验证码被拒的次数；变化时重建输入框，光标自动回到第一格 */
+  const [codeAttempt, setCodeAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>('phone');
   const [error, setError] = useState<LoginError | null>(null);
   const [needRegister, setNeedRegister] = useState(false);
@@ -110,6 +112,8 @@ export default function SemiLogin({ onSuccess }: { onSuccess: () => void }) {
       });
       if (res.status === 401) {
         setError({ key: 'codeInvalid' });
+        setCode('');
+        setCodeAttempt((count) => count + 1);
         return;
       }
       if (!res.ok) {
@@ -186,7 +190,7 @@ export default function SemiLogin({ onSuccess }: { onSuccess: () => void }) {
         <h3>{t('code.title')}</h3>
         <small>{t('code.sentTo', { phone: maskPhone(normalizedPhone) })}</small>
       </div>
-      <PinInput value={code} onChange={setCode} disabled={loading} invalid={Boolean(error)} />
+      <PinInput key={codeAttempt} value={code} onChange={setCode} disabled={loading} invalid={Boolean(error)} />
       <button
         type="button"
         onClick={sendCode}

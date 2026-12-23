@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { getLocalSoundUrl, VALID_SOUND_KEYS } from '@/src/lib/sound-set';
+import { decodeSounds, downloadSounds } from './jam/sound-loader';
 
 interface UseJamReturn {
-  /** 本地 MP3 ArrayBuffer 已下载完毕 */
+  /** 本地 MP3 下载已结束（个别失败的音会缺席，不影响其余） */
   ready: boolean;
   /** A13: AudioBuffer 已解码完毕，可安全开始事件时钟 */
   decodeReady: boolean;
@@ -40,21 +41,11 @@ export function useJam(): UseJamReturn {
   useEffect(() => {
     let cancelled = false;
 
-    async function load() {
-      const entries = await Promise.all(
-        LOCAL_SOUND_FILES.map(async ([key, url]) => {
-          const res = await fetch(url);
-          const ab = await res.arrayBuffer();
-          return [key, ab] as const;
-        }),
-      );
-
+    void downloadSounds(LOCAL_SOUND_FILES).then((sounds) => {
       if (cancelled) return;
-      rawRef.current = new Map(entries);
+      rawRef.current = sounds;
       setReady(true);
-    }
-
-    load();
+    });
     return () => { cancelled = true; };
   }, []);
 
@@ -80,13 +71,11 @@ export function useJam(): UseJamReturn {
       if (!ctxRef.current) ctxRef.current = new AudioContext();
       const ctx = ctxRef.current;
 
-      const entries = await Promise.all(
-        Array.from(rawRef.current.entries()).map(async ([key, ab]) => {
-          const buf = await ctx.decodeAudioData(ab.slice(0));
-          return [key, buf] as const;
-        }),
-      );
-      buffersRef.current = new Map(entries);
+      // 开头断网时一个都没下到：网络恢复后按键会再下一次
+      if (rawRef.current.size === 0) rawRef.current = await downloadSounds(LOCAL_SOUND_FILES);
+      const buffers = await decodeSounds(rawRef.current, (data) => ctx.decodeAudioData(data));
+      if (buffers.size === 0) throw new Error('没有可用的音效');
+      buffersRef.current = buffers;
       decodeStateRef.current = 'decoded';
       setDecodeReady(true);
 

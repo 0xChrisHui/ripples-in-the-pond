@@ -1,3 +1,4 @@
+import { safeMessage } from '@/src/lib/score-pack/redact';
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCronSecret } from '@/src/lib/auth/cron-auth';
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ identity, ...result });
   } catch (error) {
-    console.error('sync-chain-events error:', error);
+    console.error('sync-chain-events error:', safeMessage(error));
     return NextResponse.json(
       { error: error instanceof Error ? error.message : '同步失败', identity },
       { status: 500 },

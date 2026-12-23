@@ -22,6 +22,7 @@ import type { GlPhysNode } from './simulation/nodes';
 export { buildGlNodes, type GlPhysNode } from './simulation/nodes';
 import { layoutUnit } from '@/src/features/home-pond/layout-seed';
 import { getSpecial36Presence } from '../special36/special36-step';
+import { driveBySteps } from '../frame/stepped-sim';
 /**
  * G4 — GL 球的 d3-force sim builder（无 SVG 耦合版）。
  *
@@ -119,6 +120,7 @@ export function setupGlSimulation(
     });
   });
 
+  driveBySteps(sim); // 改由水塘帧时钟推进：高刷新率屏不加速，隐藏时可整体暂停
   return { sim, anchors: anchorMap };
 }
 

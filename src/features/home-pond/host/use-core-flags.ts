@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { GLFlags } from '@/src/components/pond-gl-test3/gl-flags';
 import type { PondSceneDescriptor } from '@/src/components/pond-shell/scene-slot';
 import { getScenePresence } from '@/src/components/pond-shell/motion/scene-presence';
-import { ARCHIVE_FLAGS } from '../PondSceneLayers';
+import { ARCHIVE_FLAGS } from './archive-flags';
 
 /** 把首页 flag 与已注册的 Score / Tracks 场景合成给 Water Core 的最终 flag。 */
 export function useCoreFlags(glFlags: GLFlags, persistent: boolean, renderHomeScene: boolean,

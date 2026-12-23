@@ -71,7 +71,8 @@
     "backToPond": "← Back to the pond",
     "backToPondPlain": "Back to the pond",
     "loadingPage": "Loading page",
-    "playbackProgress": "Playback progress"
+    "playbackProgress": "Playback progress",
+    "walletRejected": "You cancelled this in your wallet. No transaction was sent."
   },
   "nav": {
     "artist": "Artist",
@@ -85,8 +86,8 @@
     "description": "The page ran into a temporary problem. You can try again; your work's credentials and permanent resources are not affected."
   },
   "notFound": {
-    "title": "There's no record here",
-    "description": "The link may be wrong, or this work never existed. When our database is temporarily unavailable, we won't misreport it as a 404."
+    "title": "There's nothing here.",
+    "description": "The link may be wrong, or the page has moved."
   },
   "routeError": {
     "artist": {
@@ -108,8 +109,9 @@
   "loading": {
     "artist": "Loading the artist page",
     "echoTitle": "Following the ripples back to this work.",
-    "echoDescription": "The onchain owner and the permanent metadata are verified separately; if either fails, we won't substitute database content.",
-    "meArchive": "Loading your music archive"
+    "echoDescription": "Checking the current owner and the permanently stored record.",
+    "meArchive": "Loading your music archive",
+    "tracks": "Opening the details page"
   },
   "me": {
     "sections": {
@@ -129,7 +131,8 @@
     "errors": {
       "records": "Couldn't load your records",
       "pending": "Couldn't load your recordings",
-      "favorites": "Couldn't load your collection"
+      "favorites": "Couldn't load your collection",
+      "history": "Couldn't load your mint history"
     },
     "echoes": {
       "cache": "Showing the last onchain confirmation while checking the current owner in the background…",
@@ -150,7 +153,10 @@
       "emptyTitle": "Nothing in {title} yet",
       "pagination": "{title} pages",
       "prev": "← Previous",
-      "next": "Next →"
+      "next": "Next →",
+      "countUnknown": "{title}: count unavailable",
+      "unreadableTitle": "Can't load this right now",
+      "unreadableDescription": "Your work isn't lost. Please try again in a moment."
     },
     "scoreStatus": {
       "pending": "Minting",
@@ -184,7 +190,6 @@
       "reconnect": "Reconnect your original wallet first",
       "archiveFailed": "Couldn't create the work's archive",
       "uploadFailed": "Upload failed; still saved on this device",
-      "localOnly": "Saved only on this device",
       "saving": "Saving…",
       "syncing": "Syncing",
       "previewFailed": "Preview failed to load; you can retry",
@@ -204,7 +209,12 @@
       "mint": "Mint record",
       "uploaded": "Uploaded recording",
       "remote": "{track} · Recording {seq}",
-      "local": "Local recording · {index}"
+      "remoteNumbered": "Track {track} · Recording {seq}",
+      "local": "Local recording · {index}",
+      "uploadTooLarge": "Too long to save to your archive (100KB limit); kept on this device until it expires",
+      "uploadExpired": "More than 24 hours old, so it can't be uploaded",
+      "uploadRejected": "This recording wasn't accepted; kept on this device until it expires",
+      "reupload": "Upload again"
     },
     "material": {
       "processing": "Collection in progress",
@@ -224,7 +234,8 @@
       "pending": "Processing",
       "done": "Done",
       "attention": "Needs attention",
-      "tx": "Transaction ↗"
+      "tx": "Transaction ↗",
+      "orders": "View Ethereum track orders →"
     },
     "echoStatus": {
       "owned": "Currently held",
@@ -239,7 +250,7 @@
       "success": "Transferred out"
     },
     "echoRow": {
-      "failed": "Closed after failure; details are kept in the operations log",
+      "failed": "Not completed",
       "open": "Open work",
       "status": "View status"
     },
@@ -261,13 +272,24 @@
     "pauseTitle": "Pause {title}",
     "echoAction": "{state, select, playing {Pause} paused {Resume} ended {Replay} error {Retry} other {Cancel loading}}",
     "track36Label": "{state, select, playing {Pause} paused {Resume} loading {Cancel loading} other {Play}} track 36, Pond Echo #1: {title}",
-    "playbackFailed": "Playback failed. Please try again."
+    "playbackFailed": "Playback failed. Please try again.",
+    "trackLabel": "Track {title}",
+    "loading": "Loading…",
+    "loadFailed": "Couldn't play this. Please try again.",
+    "retry": "Retry",
+    "retryTitle": "Try playing “{title}” again",
+    "dismiss": "Close",
+    "collectRetry": "Try again",
+    "collectFailed": "Couldn't collect this track",
+    "collectReview": "Your last attempt didn't finish. We're checking it."
   },
   "home": {
     "glRetry": "Failed to load. Tap to retry.",
     "trackMissing": "This track doesn't exist",
     "backToTracks": "Back to tracks",
-    "noteLabel": "Artist's note"
+    "noteLabel": "Artist's note",
+    "layouts": "Change the arrangement",
+    "layoutOption": "Arrangement {name}"
   },
   "jam": {
     "loading": "Loading…",
@@ -280,7 +302,26 @@
     "draftSaved": "Your creation has been saved ↗",
     "draftSavedHint": "Open “My music” or “Sign in” at the top right to see it",
     "mintRecorded": "Your collection has been recorded ↗",
-    "mintRecordedHint": "See it in “My music”"
+    "mintRecordedHint": "See it in “My music”",
+    "home": {
+      "idle": "Tap a sphere to play a track, then join in with A–Z, 3–8 or Space",
+      "recording": "Recording your performance. It saves when the music stops.",
+      "touch": "Tap a sphere to hear a track. Playing along and recording need a computer keyboard.",
+      "soundsLoading": "Loading sounds…",
+      "nearLimit": "This performance is close to the size limit. Stop the music now to save all of it.",
+      "overLimit": "This performance is over the size limit. It can't go to your archive and stays on this device only."
+    },
+    "notice": {
+      "saved": "Your performance is saved on this device",
+      "savedHint": "Adding it to your archive. Tap to see it.",
+      "savedSignInHint": "Sign in within 24 hours to keep it",
+      "tooLong": "This performance is too long for your archive",
+      "tooLongHint": "It stays on this device for 24 hours",
+      "failed": "This performance couldn't be saved",
+      "failedHint": "Browser storage is full or turned off",
+      "collected": "Your collection has been recorded",
+      "collectedHint": "Tap to see it in “My music”"
+    }
   },
   "tracks": {
     "catalogNav": "Track list",
@@ -424,7 +465,7 @@
       "requestUnavailable": "The request isn't available right now. Please check your existing orders.",
       "listBack": "Back to your archive",
       "listTitle": "Track claim orders",
-      "listIntro": "Your 50 most recent orders. Track and Score orders are kept separately.",
+      "listIntro": "Your 50 most recent Ethereum track orders. For records, check My music.",
       "listLoading": "Loading…",
       "listRefresh": "Refresh orders",
       "listEmpty": "No Ethereum track claim orders yet.",
@@ -451,13 +492,14 @@
       "fundsHint": "Minting itself is free; you only pay network gas. Add a little ETH to the receiving address, then tap mint again.",
       "networkTitle": "The network is unavailable right now",
       "networkHint": "Check your connection, then tap “Refresh status” to try again. Your order is kept and won't be sent twice.",
-      "reviewHint": "Go by the order status below; if it says “pending review”, don't send again."
+      "reviewHint": "Go by the order status below; if it says “pending review”, don't send again.",
+      "orderList": "View my track orders →"
     }
   },
   "selfMint": {
     "copy": {
       "busy": {
-        "title": "Opening MetaMask",
+        "title": "Opening your wallet",
         "detail": "Check and confirm this {chain} mint transaction in your wallet window."
       },
       "asset": {
@@ -508,18 +550,19 @@
           "detail": "The permanent materials are still valid; you can generate a new authorization without re-uploading."
         },
         "failed": {
-          "title": "The transaction definitely failed",
-          "detail": "You can choose a mint method again only after an onchain check is complete."
+          "title": "This mint didn't go through",
+          "detail": "Your recording is safe. You can drop this attempt and choose how to mint again."
         },
         "manual_review": {
           "title": "The mint result needs review",
-          "detail": "Resending is paused. Keep the current transaction and wait for review to avoid paying gas twice."
+          "detail": "Please don't send it again, so you don't pay gas twice. If the transaction never reached the chain, this resets in about 30 minutes and you can mint again."
         }
       }
     },
     "close": "Close mint dialog",
     "progress": "Mint progress",
     "loading": "Loading the mint record…",
+    "signedOut": "Your sign-in has expired. Sign in again to keep following this mint.",
     "eyebrow": "Reserved edition · Unminted token #{tokenId}",
     "walletMismatch": "This wallet differs from the receiving address; you can view progress but can't continue signing.",
     "walletNotConnected": "The original wallet isn't connected yet; connect it to continue signing without creating a new order.",
@@ -534,7 +577,7 @@
     "checkingTx": "Checking transaction…",
     "recoverHash": "Recover with existing transaction hash",
     "openWork": "Open permanent work →",
-    "release": "Finish the check and choose again",
+    "release": "Drop this one and choose again",
     "refresh": "Refresh status",
     "lastChecked": "Last checked {time}",
     "errors": {
@@ -542,7 +585,9 @@
       "gasFailed": "Gas estimate failed",
       "sendFailed": "The wallet transaction didn't complete",
       "recoverFailed": "Couldn't register the transaction",
-      "releaseFailed": "Can't choose again yet"
+      "releaseFailed": "Your last signature may still be valid. Try again in about 30 minutes",
+      "rejected": "You cancelled this mint in your wallet. Nothing was charged, and you can try again.",
+      "sentPending": "The transaction was sent and is being checked. Please don't send it again."
     },
     "facts": {
       "network": "Network",
@@ -569,12 +614,13 @@
     "reconnect": {
       "wrongWallet": "Please connect the original EVM wallet for this order.",
       "connectFailed": "The wallet connection didn't complete. Please try again.",
-      "connectFailedReason": "The wallet connection didn't complete ({reason}). Make sure MetaMask is unlocked and choose the original wallet address.",
       "description": "Connect the order's original wallet {address}",
       "connecting": "Connecting wallet…",
       "metamask": "Connect original MetaMask wallet",
-      "reconnect": "Reconnect original wallet"
-    }
+      "reconnect": "Reconnect original wallet",
+      "connectUnlock": "The wallet connection didn't complete. Make sure your wallet is unlocked and choose the original address."
+    },
+    "eyebrowMinted": "Record #{tokenId}"
   },
   "share": {
     "author": {
@@ -603,6 +649,7 @@
     "leave": "Leave this work",
     "shareWork": "Share this work",
     "inProgressTitle": "Ripples · In progress",
+    "unfinishedTitle": "Ripples · Not completed",
     "eventCount": " · {count, plural, one {# event} other {# events}}",
     "permanentEvents": "{title} · {count, plural, one {# permanent event} other {# permanent events}}",
     "refreshStatus": "Refresh progress",
@@ -628,9 +675,10 @@
       "other": "The work's data is temporarily unavailable"
     },
     "detail": {
-      "processing": "The work's identity, share link and any credentials already generated will stay here; refresh later to see progress.",
+      "processing": "Usually about 20 minutes, longer when there's a queue. This page updates by itself, and the share link already works.",
       "snapshotUnavailable": "This doesn't mean the mint failed; the known identity of the work can still be verified below.",
-      "failed": "The known onchain identity and permanent credentials remain below for independent verification."
+      "failed": "The known onchain identity and permanent credentials remain below for independent verification.",
+      "queueFailed": "This record wasn't finished, but the performance is still saved. Its creator can check the latest status in My music."
     },
     "fallback": {
       "title": "This record can't be loaded right now",
@@ -658,7 +706,7 @@
     "archive": {
       "sources": {
         "contract": "Onchain contract",
-        "database": "Work database",
+        "database": "Site records",
         "metadata": "Permanent metadata"
       },
       "fields": {
@@ -675,7 +723,7 @@
         "decoder": "Permanent player"
       },
       "missing": {
-        "creator": "The permanent source doesn't provide a creator address",
+        "creator": "Our site records have no creator address",
         "currentHolder": "Can't read the current holder right now",
         "mintTransaction": "This source doesn't record a mint transaction",
         "setUriTransaction": "This source doesn't record a finalization transaction"
@@ -689,8 +737,11 @@
       "openDecoder": "Open the permanent player in a new tab",
       "summaryTitle": "About this Score",
       "mintedDate": "Minted",
+      "submittedDate": "Submitted",
       "chainTitle": "Network",
       "plainIntro": "This Score lives onchain and on Arweave. Anyone can verify its records.",
+      "processingIntro": "This record is still being made. What exists so far is listed here, and the rest will be added when it's done.",
+      "failedIntro": "This record wasn't finished. Only what was recorded along the way is listed here.",
       "expandFull": "View all {count} records",
       "groups": {
         "identity": "Identity",
@@ -700,7 +751,8 @@
     },
     "workSubtitle": "Based on “{title}” · {count} notes · {date}",
     "createFromTrack": "Play your own version of this track →",
-    "productionSteps": "Score production steps"
+    "productionSteps": "Score production steps",
+    "recheckStatus": "Check status again"
   },
   "record": {
     "state": {
@@ -748,16 +800,16 @@
     "kicker": "POND ECHOES",
     "origin": "Origin creator",
     "owner": "Current owner",
-    "transferred": "This work has been transferred. The origin wallet is kept permanently; the current owner comes from the onchain ownerOf.",
+    "transferred": "This work has changed hands. The wallet it came from is kept forever; the current owner follows the onchain record.",
     "cover": "Permanent cover of the Pond Echoes series",
     "identityTitle": "One work, two identities.",
-    "identityBody": "Origin records which wallet the sound was born from; owner records whose hands it's in right now. A transfer changes the latter, never the former, the recipe or the 36 sounds.",
+    "identityBody": "“Origin creator” is the wallet the sound was born from; “Current owner” is whoever holds it now. A transfer only changes the owner, never the sounds or the recipe.",
     "sourceScore": "Open Score #{tokenId}, the first one that triggered it →",
-    "gatewaysMatch": "{count, plural, one {# gateway} other {# gateways}} byte-identical",
-    "permanentMetadata": "Permanent metadata",
+    "gatewaysMatch": "{count, plural, one {Checked at # source} other {Checked at # sources; contents match}}",
+    "permanentMetadata": "Permanently stored record",
     "unavailableTitle": "This echo hasn't arrived yet.",
-    "unavailableToken": "The work exists onchain, but we can't get a consistent permanent archive from two independent gateways right now. Please try again later; the recipe and ownership won't change.",
-    "unavailableOrigin": "The origin wallet is fixed, but the chain or the permanent gateways haven't returned a complete, verifiable work yet. We won't substitute temporary data.",
+    "unavailableToken": "This work exists onchain, but its permanent record can't be read in full right now. Please try again later; the work and its ownership won't change.",
+    "unavailableOrigin": "We found the origin wallet, but the full record can't be read right now. Please try again later; we won't show stand-in content.",
     "backToPond": "Back to the pond",
     "viewArchive": "View my archive",
     "player": {
@@ -774,9 +826,9 @@
       "action": "{state, select, playing {Pause} paused {Resume} ended {Replay} error {Reload} other {Play the full work}}",
       "start": "Starting from the first ripple",
       "part": "Part {index} / 36",
-      "loaded": "Loaded {loaded} / {total} unique clips",
-      "crossfade": "60 ms equal-power crossfade · No autoplay",
-      "errorDefault": "The Pond Echo player hit an unknown error"
+      "loaded": "Loaded {loaded} of {total} sounds",
+      "crossfade": "Sounds flow into one another · Plays only when you tap",
+      "errorDefault": "Can't play this right now. Please try again later."
     },
     "recipe": {
       "title": "Sound chart",
@@ -785,6 +837,16 @@
       "order": "Playback order of the 36 sounds",
       "playing": "Playing",
       "copiedFull": "Full 36-character recipe copied"
+    },
+    "proof": {
+      "origin": "Origin creator's wallet",
+      "onchain": "Onchain record",
+      "contract": "Contract address",
+      "number": "Work number",
+      "recordAddress": "Record address",
+      "record": "Record ID",
+      "clips": "List of sound clips",
+      "player": "Permanent player"
     }
   },
   "titles": {
@@ -795,6 +857,7 @@
     "echoUnavailable": "Pond Echo unavailable",
     "editionPending": "Record in progress",
     "artistName": "Ye Yuhan",
+    "original": "Track",
     "details": "Details"
   },
   "artist": {
@@ -882,10 +945,10 @@
     "copyContract": "Copy {chain} contract address",
     "openSingle": "Track page",
     "play": "Play",
-    "pause": "Pause",
     "expand": "Expand onchain details",
     "collapse": "Collapse onchain details",
-    "collect": "Collect"
+    "collect": "Collect",
+    "stop": "Stop"
   },
   "edition": {
     "finalized": "Finalized",

@@ -4,6 +4,7 @@ import { memoryDb, scoreRow } from '../../p24/continuation/fixture';
 import { safeBroadcast, type BroadcastJob, type Marker } from '../../../src/lib/chain/broadcast/protocol';
 import type { ScoreMintQueueRow, ScoreMintStatus } from '../../../src/types/score-mint';
 import * as wait from '../../../src/lib/permanent-core/permanent-wait';
+import * as rpcError from '../../../src/lib/chain/broadcast/rpc-error';
 import { createHash } from 'node:crypto';
 
 const root = 'app/api/cron/process-score-queue/';
@@ -58,7 +59,7 @@ export async function runtime() {
       }] };
     },
   };
-  const imports = { ...common, './shared': shared,
+  const imports = { ...common, './shared': shared, '@/src/lib/chain/broadcast/rpc-error': rpcError,
     '@/src/lib/chain/public-client': { publicClient: client },
     '@/src/lib/chain/contracts': { SCORE_NFT_ADDRESS: nft, SCORE_NFT_ABI: [], ORCHESTRATOR_ADDRESS: orchestrator },
     '@/src/lib/chain/operator-wallet': { operatorWalletClient: { account: { address: recipient }, chain: {} } },
@@ -92,6 +93,7 @@ export async function runtime() {
   const uploads: object[] = [];
   const upload = loadOfflineModule<{ stepUploadMetadata: Step }>(root + 'steps-upload.ts', {
     ...common, '@/src/lib/arweave': { resolveArUrl: (id: string) => `https://arweave.net/${id}`,
+      assertUploadFunded: async () => undefined,
       uploadBuffer: async (buffer: Buffer) => { uploads.push(JSON.parse(buffer.toString())); return { txId: 'm'.repeat(43) }; } },
     '@/src/lib/permanent-core/attestation': { attestPermanentResource: async () => new Uint8Array() },
     '@/src/lib/score-package': { sha256Hex: async (b: Buffer) => createHash('sha256').update(b).digest('hex') },

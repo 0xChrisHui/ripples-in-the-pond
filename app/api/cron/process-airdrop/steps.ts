@@ -2,6 +2,10 @@ import { supabaseAdmin } from "@/src/lib/supabase";
 import { operatorWalletClient, publicClient } from "@/src/lib/chain/operator-wallet";
 import { AIRDROP_NFT_ADDRESS, AIRDROP_NFT_ABI } from "@/src/lib/chain/contracts";
 import { sendAlert } from "@/src/lib/alerts/resend";
+import { broadcastOperator } from "@/src/lib/chain/broadcast/operator";
+import { guardedWallet } from "@/src/lib/chain/broadcast/guarded-wallet";
+import { isRpcOutage } from "@/src/lib/chain/broadcast/rpc-error";
+import { redact } from "@/src/lib/score-pack/redact";
 
 /**
  * 空投队列状态机 steps（route.ts 只保留 GET 编排；P10-B P1-4 让位拆出）：
@@ -25,7 +29,8 @@ async function markManualReview(recipientId: string, reason: string) {
     .eq("id", recipientId)
     .eq("status", "minting");
   console.error(`[process-airdrop] manual_review recipient=${recipientId}: ${reason}`);
-  void sendAlert({
+  // 等邮件发完再返回，否则 Vercel 冻结实例会丢告警。
+  await sendAlert({
     subject: "airdrop_recipients manual_review",
     body: [`recipientId: ${recipientId}`, `reason: ${reason}`].join("\n"),
   });
@@ -79,7 +84,9 @@ export async function tryConfirmMinting() {
     // 链上 revert → 安全回退重试（tx 已结束）
     await resetToPending(item.id, item.retry_count);
     return { result: "chain_failed", recipientId: item.id };
-  } catch {
+  } catch (error) {
+    // 节点断线只说明没查到，不算交易超时。
+    if (isRpcOutage(error)) throw error;
     // receipt 还没出来。P1-4：以 mint_attempted_at 为锚，超 15min 判僵尸 tx → manual_review；
     // 否则 touch updated_at 让队首轮转
     const anchor = item.mint_attempted_at
@@ -98,7 +105,7 @@ export async function tryConfirmMinting() {
 }
 
 /** 抢一条 pending → 发交易 → 存 tx_hash → 返回 */
-export async function trySendNew(roundId: string) {
+export async function trySendNew(roundId: string, holder: string, deadline: number) {
   const { data: recipient } = await supabaseAdmin
     .from("airdrop_recipients")
     .select("id, wallet_address")
@@ -121,39 +128,41 @@ export async function trySendNew(roundId: string) {
 
   if (!claimed) return null;
 
-  // P1-3 双发防御：发 tx 前盖 mint_attempted_at 戳（见下方 catch）
-  await supabaseAdmin
-    .from("airdrop_recipients")
-    .update({ mint_attempted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-    .eq("id", recipient.id);
-
-  let txHash: `0x${string}`;
+  const patch = async (values: Record<string, unknown>, expected: Record<string, string | null>) => {
+    let query = supabaseAdmin.from("airdrop_recipients")
+      .update({ ...values, updated_at: new Date().toISOString() }).eq("id", recipient.id).eq("status", "minting");
+    for (const [key, value] of Object.entries(expected)) query = value === null ? query.is(key, null) : query.eq(key, value);
+    const { data, error } = await query.select("id").maybeSingle();
+    if (error) throw error;
+    return Boolean(data);
+  };
+  let txHash: `0x${string}` | undefined;
   try {
-    txHash = await operatorWalletClient.writeContract({
-      address: AIRDROP_NFT_ADDRESS,
-      abi: AIRDROP_NFT_ABI,
-      functionName: "mint",
-      args: [recipient.wallet_address as `0x${string}`],
-    });
+    // 与其他铸造队列共用同一套广播保护：先存哈希再发送，回包丢失也不会重复空投。
+    const result = await broadcastOperator(operatorWalletClient.account.address, {
+      stamp: () => patch({ mint_attempted_at: new Date().toISOString() }, { mint_attempted_at: null }),
+      unstamp: async () => { await patch({ mint_attempted_at: null }, { tx_hash: null }); },
+      send: (beforeRaw) => guardedWallet(operatorWalletClient.account, operatorWalletClient.chain, async (hash) => {
+        if (!await patch({ tx_hash: hash }, { tx_hash: null })) throw new Error("空投哈希未能登记，停止发送");
+        try { await beforeRaw(hash); } catch (error) {
+          await patch({ tx_hash: null }, { tx_hash: hash });
+          throw error;
+        }
+      }).writeContract({
+        address: AIRDROP_NFT_ADDRESS, abi: AIRDROP_NFT_ABI, functionName: "mint",
+        args: [recipient.wallet_address as `0x${string}`],
+      }),
+      save: async (hash) => { txHash = hash; },
+    }, deadline, holder);
+    if (result === "blocked") {
+      await patch({ status: "pending" }, { mint_attempted_at: null, tx_hash: null });
+      return { result, recipientId: recipient.id };
+    }
   } catch (err) {
-    // ⚠ P1-3：不 resetToPending（RPC 超时 tx 可能已广播 → 会双空投），留 minting 交时间窗
-    console.error("[process-airdrop] chain send failed, left in minting:", err);
+    // 交易可能已经广播：留在 minting，由下一轮按哈希核对，不在这里重置。
+    console.error("[process-airdrop] chain send failed, left in minting:", redact(err instanceof Error ? err.message : String(err)));
     return { result: "send_failed", recipientId: recipient.id };
   }
-
-  // tx 已广播 — 下面任何失败都不能 reset（否则重复空投）
-  const { error: dbErr } = await supabaseAdmin
-    .from("airdrop_recipients")
-    .update({ tx_hash: txHash, updated_at: new Date().toISOString() })
-    .eq("id", recipient.id);
-
-  if (dbErr) {
-    console.error(
-      `[process-airdrop] CRITICAL: tx ${txHash} 已上链但 DB 写 tx_hash 失败 recipient=${recipient.id}: ${dbErr.message}. 人工核查: UPDATE airdrop_recipients SET tx_hash='${txHash}' WHERE id='${recipient.id}'`,
-    );
-    return { result: "db_write_failed", recipientId: recipient.id, txHash };
-  }
-
   return { result: "sent", recipientId: recipient.id, txHash };
 }
 
@@ -179,18 +188,20 @@ async function resetToPending(recipientId: string, retryCount: number) {
   }
   await supabaseAdmin
     .from("airdrop_recipients")
-    .update({ status: "pending", tx_hash: null, retry_count: retryCount + 1, updated_at: new Date().toISOString() })
+    .update({ status: "pending", tx_hash: null, mint_attempted_at: null, retry_count: retryCount + 1, updated_at: new Date().toISOString() })
     .eq("id", recipientId);
 }
 
 export async function maybeFinishRound(roundId: string) {
-  const { count } = await supabaseAdmin
+  const { count, error } = await supabaseAdmin
     .from("airdrop_recipients")
     .select("id", { count: "exact", head: true })
     .eq("round_id", roundId)
     .in("status", ["pending", "minting"]);
 
-  if ((count ?? 0) === 0) {
+  // 查询失败时 count 也是空，不能当成“全部发完”提前收尾。
+  if (error || count === null) throw new Error(`空投剩余人数读取失败：${error?.message ?? "无计数"}`);
+  if (count === 0) {
     await supabaseAdmin
       .from("airdrop_rounds")
       .update({ status: "done" })

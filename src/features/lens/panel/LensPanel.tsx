@@ -39,8 +39,8 @@ const LensPanel = forwardRef<HTMLElement, Props>(function LensPanel({ track, ope
       <header className="lens-panel__head">
         <span className="lens-panel__eyebrow">{t('eyebrow')}</span>
         <h2 className="lens-panel__title"><span key={number}>{t('title', { number })}</span></h2>
-        <button type="button" className="lens-play" onClick={onToggle} aria-pressed={playing} aria-label={playing ? t('pause') : t('play')}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M7 4v16l14-8z'} /></svg>
+        <button type="button" className="lens-play" onClick={onToggle} aria-pressed={playing} aria-label={playing ? t('stop') : t('play')}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={playing ? 'M6 6h12v12H6z' : 'M7 4v16l14-8z'} /></svg>
         </button>
         <button type="button" className="lens-drawer__collect" onClick={() => setExpanded(true)}>{t('collect')}</button>
       </header>

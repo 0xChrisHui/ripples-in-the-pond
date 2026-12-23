@@ -78,7 +78,12 @@ export interface ScorePlaybackController {
   destroy(): Promise<void>;
 }
 
-export type UseScorePlaybackResult = ScorePlaybackSnapshot & Readonly<{
+/** 页面订阅的部分：不含每 50ms 变化的进度，进度由 useScorePosition 单独订阅。 */
+export type ScorePlaybackStatus = Omit<ScorePlaybackSnapshot, 'positionMs' | 'activeKeys'>;
+
+export type UseScorePlaybackResult = ScorePlaybackStatus & Readonly<{
+  subscribe: (listener: ScorePlaybackListener) => () => void;
+  getPositionMs: () => number;
   play: () => Promise<void>;
   pause: () => void;
   seek: (positionMs: number) => void;

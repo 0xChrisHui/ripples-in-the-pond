@@ -24,6 +24,7 @@ import { getPondRenderNodes, type Track36VisitorState } from '../visitor/track36
 import { getEclipseMix } from '../focus/playback-focus';
 import { drainTrack36Drops } from '../visitor/track36-ripples';
 import type { ResidentEchoRuntime } from '@/src/types/echo-resident';
+import { getFrameSteps } from '../frame/pond-frame';
 import { writeResidentWaterMask } from '../echo-resident/render/water-mask';
 const SIM_OPTS = {
   type: HalfFloatType,
@@ -53,8 +54,8 @@ interface PingPong {
 }
 const EMPTY_NODES: GlPhysNode[] = []; // glSim 未就绪时占位（无球 → 全屏扭）
 export default function WaterDistort(
-  { debug = false, glSim, visitor, resident, sphereDrift = false, depthModel = false, sphereShadow = false, shadowOcclude = false, shadowGlow = false, shadowContact = false, caustics = false, waterZoom = false, pondFloor = false, moonReflect = false, glSpheres = false, pointerInteractive = true, presentationReady = false, onCompositeReady }:
-  { debug?: boolean; glSim?: GlSim; visitor?: RefObject<Track36VisitorState | null>; resident?: ResidentEchoRuntime; sphereDrift?: boolean; depthModel?: boolean; sphereShadow?: boolean; shadowOcclude?: boolean; shadowGlow?: boolean; shadowContact?: boolean; caustics?: boolean; waterZoom?: boolean; pondFloor?: boolean; moonReflect?: boolean; glSpheres?: boolean; pointerInteractive?: boolean; presentationReady?: boolean; onCompositeReady?: () => void },
+  { debug = false, glSim, visitor, resident, sphereDrift = false, depthModel = false, sphereShadow = false, shadowOcclude = false, shadowGlow = false, shadowContact = false, caustics = false, waterZoom = false, pondFloor = false, moonReflect = false, glSpheres = false, pointerInteractive = true, presentationReady = false, onCompositeReady, scenePresence }:
+  { debug?: boolean; glSim?: GlSim; visitor?: RefObject<Track36VisitorState | null>; resident?: ResidentEchoRuntime; sphereDrift?: boolean; depthModel?: boolean; sphereShadow?: boolean; shadowOcclude?: boolean; shadowGlow?: boolean; shadowContact?: boolean; caustics?: boolean; waterZoom?: boolean; pondFloor?: boolean; moonReflect?: boolean; glSpheres?: boolean; pointerInteractive?: boolean; presentationReady?: boolean; onCompositeReady?: () => void; scenePresence?: RefObject<number> },
 ) {
   const renderer = useThree((s) => s.gl);
   const canvasSize = useThree((s) => s.size);
@@ -70,7 +71,8 @@ export default function WaterDistort(
   const bufs = useRef<PingPong>({ read: heightA, write: heightB });
   const resetHeightRef = useRef(true);
   const compositeFramesRef = useRef(0);
-  const pending = useRef<Drop[]>([]); // 指针/wave 滴水：事件回调里 push，useFrame 每帧排空
+  const pending = useRef<Drop[]>([]); // 指针/wave 滴水：事件回调里 push，推进高度场的那一帧排空
+  const wasHidden = useRef(false);
   const nodes = glSim?.nodes;
   // 点击涟漪推：onDown 在 [] useEffect 里读最新 sphereDrift/glSim → 用 ref 同步，避免进依赖反复重绑监听
   const driftRef = useRef(false);
@@ -165,17 +167,23 @@ export default function WaterDistort(
     const renderNodes = getPondRenderNodes(nodes ?? EMPTY_NODES, visitor?.current ?? null);
     applySpheres(composite, renderNodes, size.w, size.h, getEffectiveWaterLevel(), getWaterLevel(), proj);
     const residentVisible = resident ? writeResidentWaterMask(composite.mat.uniforms, resident.getSnapshot().pose) : false;
+    const steps = getFrameSteps();
+    // 看不见的球不再制造水花；重新出现时先清旧没入记忆，避免一次性假溅起
+    const hidden = (scenePresence?.current ?? 1) <= 0;
+    if (wasHidden.current && !hidden) resetRippleFeed();
+    wasHidden.current = hidden;
     // 汇集本帧所有滴水：指针/wave（pending）+ 对象涟漪（拖球尾迹/穿越溅起/>6 合并）+ 常驻微波
     const drops = pending.current;
     pending.current = [];
     drops.push(...drainTrack36Drops());
     drops.push(...collectP9Drops(now));
-    if (nodes) drops.push(...collectObjectDrops(nodes, size.w, size.h, t, proj));
-    const amb = collectAmbientDrop(t);
+    if (nodes && !hidden) drops.push(...collectObjectDrops(nodes, size.w, size.h, t, proj));
+    const amb = collectAmbientDrop(t, steps);
     if (amb) drops.push(amb);
     // 与 shader 同款 ZOOM_MIN 下限 → 大幅度/低水位时滴水不被极小/负 zoom 甩飞（与水面缩放一致）
     const iz = waterZoom && t.zoomAmount > 0 ? 1 / Math.max(ZOOM_MIN, 1 + (getWaterLevel() - 0.5) * t.zoomAmount) : 1;
-    writeDrops(sim.mat, drops, dropSlots, iz);
+    if (steps > 0) writeDrops(sim.mat, drops, dropSlots, iz);
+    else pending.current = drops; // 本帧不推进高度场，水滴留到下一步，不丢
     const targets: FrameTargets = {
       background: backgroundTarget,
       sphere: sphereTarget,
@@ -188,11 +196,11 @@ export default function WaterDistort(
       resetHeightRef.current = false;
     }
     renderFrame(state.gl, state.scene, state.camera, targets, { sim, composite, quadCamera: quadCam }, {
-      hasSpheres: glSpheres && (renderNodes.length > 0 || residentVisible),
+      hasSpheres: glSpheres && (renderNodes.length > 0 || residentVisible), simSteps: steps,
     });
     compositeFramesRef.current += 1;
     if (compositeFramesRef.current >= 2 && !presentationReady) onCompositeReady?.();
-    bufs.current = { read: targets.heightWrite, write: targets.heightRead };
+    bufs.current = { read: targets.heightRead, write: targets.heightWrite };
   }, 1);
   return null;
 }

@@ -3,8 +3,8 @@
 import { useTranslations } from 'next-intl';
 import RecordAnchor, { type RecordAnchorState } from '@/src/components/p11/RecordAnchor';
 import { playbackStatusKey } from './hero/playback-status';
-import { timeLabel, usePerformPlayback } from './hero/use-perform-playback';
-import PlaybackSeekBar from '@/src/components/common/PlaybackSeekBar';
+import { usePerformPlayback } from './hero/use-perform-playback';
+import ScoreProgress from './hero/ScoreProgress';
 import type { UseScorePlaybackResult } from '@/src/features/score-playback/types';
 
 type Props = {
@@ -49,16 +49,7 @@ export default function ScoreRecordAnchor({ title, coverUrl, playback, eclipseAv
           aria-label={playback.state === 'playing' ? t('pause') : playback.playRequested ? t('cancelWait') : t('playWhenReady')} aria-pressed={playback.state === 'playing'}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={playback.state === 'playing' ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 4.5v15l12-7.5z'} /></svg>
         </button>
-        <span>{timeLabel(playback.positionMs)}</span>
-        <PlaybackSeekBar
-          className="score-record-anchor__progress"
-          value={playback.positionMs}
-          duration={playback.durationMs}
-          onSeek={playback.seek}
-          formatValue={timeLabel}
-          disabled={playback.state === 'loading' || playback.state === 'error'}
-        />
-        <span>{timeLabel(playback.durationMs)}</span>
+        <ScoreProgress playback={playback} />
       </div>
     </div>
   );

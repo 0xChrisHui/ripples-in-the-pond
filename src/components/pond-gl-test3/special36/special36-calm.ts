@@ -6,6 +6,7 @@
  * light 乘到球色（白 → 浅灰，D1 取 (a) 降亮度，不引入色相）。
  */
 import type { GlPhysNode } from '../spheres/simulation/nodes';
+import { easeFor } from '../frame/frame-math';
 
 export const CALM_ALPHA = 0.85; // 默认态最终主体覆盖率（不透明度）
 export const CALM_LIGHT = 0.75; // 默认态球色亮度
@@ -15,11 +16,11 @@ export interface CalmFactor { alpha: number; light: number }
 const NEUTRAL: CalmFactor = { alpha: 1, light: 1 };
 const out: CalmFactor = { alpha: 1, light: 1 };
 
-/** 非第36圆返回常量 NEUTRAL（调用方只读，不要改）；第36圆推进一帧后返回共享的 out。 */
-export function stepSpecial36Calm(n: GlPhysNode, active: boolean): CalmFactor {
+/** 非第36圆返回常量 NEUTRAL（调用方只读，不要改）；第36圆推进 steps 步后返回共享的 out。 */
+export function stepSpecial36Calm(n: GlPhysNode, active: boolean, steps = 1): CalmFactor {
   if (n.echo == null) return NEUTRAL;
   const cur = n._calm ?? 0;
-  const next = cur + ((active ? 1 : 0) - cur) * FOLLOW;
+  const next = cur + ((active ? 1 : 0) - cur) * easeFor(FOLLOW, steps);
   n._calm = next < 0.001 ? 0 : next;
   out.alpha = 1 - (1 - CALM_ALPHA) * n._calm;
   out.light = 1 - (1 - CALM_LIGHT) * n._calm;

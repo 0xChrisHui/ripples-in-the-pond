@@ -34,7 +34,7 @@ export default function TrackCircle({ track, phase, onAction }: {
     if (ready) setEverRendered(true);
   }, []);
   const { color, importance } = computeNodeAttrs(toPlayerTrack(track.trackId), 'A');
-  const { frame, setHovered } = useTrackCircle(anchor, track.trackId, phase, owns, degraded, color, importance);
+  const { frame, setHovered } = useTrackCircle(anchor, track.trackId, phase, owns, active, degraded, color, importance);
   const descriptor = useMemo<PondSceneDescriptor>(() => ({ owner: 'tracks', flags: CIRCLE_FLAGS,
     pointerInteractive: true, onPerformanceChange: setDegraded,
     sceneContent: <TrackCircleMesh frame={frame} onReady={onReady} /> }), [frame, onReady]);
@@ -52,6 +52,6 @@ export default function TrackCircle({ track, phase, onAction }: {
       <span className="track-circle__fallback" data-visible={active && (!glAvailable || !everRendered)}
         data-initializing={!everRendered} aria-hidden="true" />
     </button>
-    <CircleEclipse frame={frame} />
+    <CircleEclipse frame={frame} active={active} />
   </figure>;
 }

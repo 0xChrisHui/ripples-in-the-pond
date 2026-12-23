@@ -153,7 +153,7 @@ async function verifyMigration(): Promise<void> {
   assert.match(migration, /unique index if not exists pending_scores_user_client_draft_unique/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /p_client_draft_id/);
-  assert.match(echoHook, /上次链上确认/);
+  assert.match(echoHook, /下面是上次读到的结果/);
   assert.match(echoHook, /fetchMyEchoes\(token, controller\.signal\)/);
   assert.match(echoRoute, /timing\.measure\('rpc'/);
   assert.match(echoRoute, /timing\.response/);

@@ -12,6 +12,7 @@ import { getLifeTuning } from '../life/life-tuning';
 import { lifeEnv } from '../life/life-core';
 import { prefersReducedMotion } from '../reduced-motion';
 import { writeFrame, hexToSRGB, BODY_RATIO, type InstanceBuf } from './sphere-frame';
+import { getFrameSteps } from '../frame/pond-frame';
 import type { LifeFlags } from '../gl-flags';
 import type { GlSim } from './use-gl-sim';
 import { BACKGROUND_LAYER, SPHERE_LAYER } from '../water/composite/render-passes';
@@ -76,6 +77,11 @@ function configurePixelCamera(cam: OrthographicCamera, w: number, h: number): vo
   cam.updateProjectionMatrix();
 }
 
+/** 不可见期间没有 writeFrame 清理过期波，直接清空，避免越积越多、回来时一次性推球。 */
+function dropWaves(glSim: GlSim): void {
+  if (glSim.wavesRef.current.length > 0) glSim.wavesRef.current = [];
+}
+
 /** 追加/移除只复用同下标、同节点的平滑值；真正切组仍从初始值开始。 */
 export function preserveInstanceSmoothing(
   nodes: GlSim['nodes'], buf: InstanceBuf, previous: { nodes: GlSim['nodes']; buf: InstanceBuf } | null,
@@ -95,6 +101,7 @@ export default function SphereInstances(
   const meshRef = useRef<InstancedMesh>(null);
   const matRef = useRef<ShaderMaterial>(null); // 写 uniform 走真身（见 applyTuningUniforms）
   const camera = useThree((s) => s.camera);
+  const hiddenNodes = useRef<GlSim['nodes'] | null>(null); // 已写过“全透明”收尾帧的那组节点
   const lastSize = useRef({ w: 0, h: 0 }); // J2：相机跟随 sizeRef 的上次值（变了才重配像素相机）
 
   const bindMesh = useCallback((mesh: InstancedMesh | null) => {
@@ -152,6 +159,11 @@ export default function SphereInstances(
       configurePixelCamera(camera as OrthographicCamera, sz.w, sz.h);
       lastSize.current = { w: sz.w, h: sz.h };
     }
+    // 场景完全淡出：写完最后一帧（清零可见度）后停止逐球更新，也不再参与绘制
+    const presence = scenePresence?.current ?? 1;
+    mesh.visible = presence > 0;
+    if (presence <= 0 && hiddenNodes.current === nodes) { dropWaves(glSim); return; }
+    hiddenNodes.current = presence <= 0 ? nodes : null;
     const tuning = getTuning();
     applyTuningUniforms(mat, tuning, colorGrade);
     applyLifeUniforms(mat, life, performance.now() / 1000); // L3 边缘 + L5 光晕呼吸
@@ -159,7 +171,7 @@ export default function SphereInstances(
     writeFrame(mesh, buf, {
       nodes, wavesRef: glSim.wavesRef, playingId: glSim.playingIdRef.current, hoverId: glSim.hoverIdRef.current,
       tuning, waterOn, motionOn, proj, drift: sphereDrift, life, waveSpeed: 0.2 * (sz.h || 900), waterComposite: separatePass,
-      scenePresence: scenePresence?.current ?? 1, reducedSceneMotion,
+      scenePresence: presence, reducedSceneMotion, steps: getFrameSteps(),
     });
   });
 

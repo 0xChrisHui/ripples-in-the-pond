@@ -2,6 +2,7 @@ import 'server-only';
 
 import { getAddress, type Address } from 'viem';
 import { authenticateRequest } from '@/src/lib/auth/middleware';
+import { safeMessage } from '@/src/lib/score-pack/redact';
 import { ethSelfMintAllowed, findLinkedExternalWallet } from '@/src/lib/auth/privy-server';
 
 export class SelfMintAccessError extends Error {
@@ -42,6 +43,6 @@ export function selfMintErrorResponse(error: unknown): Response {
   if (error instanceof SelfMintAccessError) {
     return Response.json({ error: error.message, code: error.code }, { status: error.status });
   }
-  console.error('[self-mint]', error);
+  console.error('[self-mint]', safeMessage(error)); // RPC 报错会带含密钥的完整地址，必须脱敏
   return Response.json({ error: '服务器内部错误', code: 'INTERNAL_ERROR' }, { status: 500 });
 }

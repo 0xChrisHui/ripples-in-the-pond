@@ -6,7 +6,7 @@ import { operatorWalletClient, publicClient } from '@/src/lib/chain/operator-wal
 import { getTurboUploadBudget } from '@/src/lib/arweave/core';
 import { SCORE_ACTIVE_STATUSES } from '@/src/types/jam';
 import { notifyOnce } from '@/src/lib/alerts/once';
-import { inspectQueue, manualSummary, type Notice } from './queue';
+import { cleanupExpired, inspectQueue, inspectSelfPaid, manualSummary, type Notice } from './queue';
 
 export async function GET(req: NextRequest) {
   if (!verifyCronSecret(req)) return NextResponse.json({ error: '无效的 secret' }, { status: 401 });
@@ -34,6 +34,8 @@ export async function GET(req: NextRequest) {
     measure('mint_queue', async () => { readings.mintBacklog = await inspectQueue('mint_queue', ['pending', 'minting_onchain'], notices); }),
     measure('score_nft_queue', async () => { readings.scoreBacklog = await inspectQueue('score_nft_queue', [...SCORE_ACTIVE_STATUSES], notices); }),
     measure('score', () => manualSummary(notices)),
+    measure('self_paid_orders', () => inspectSelfPaid(notices)),
+    measure('cleanup', cleanupExpired),
   ]);
   let delivered = true;
   if (notices.length) {

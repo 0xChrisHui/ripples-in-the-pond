@@ -149,13 +149,18 @@ export function useAuth() {
   const logout = useCallback(async () => {
     if (userId) clearNftCache(userId);
     if (userId && authSource) clearArchiveCache({ userId, authSource, evmAddress });
+    if (jwtState.jwt) {
+      // 本机先退出，服务端撤销在后台完成；断网时不阻塞退出（凭证仍会按期失效）。
+      void fetch('/api/auth/logout', { method: 'POST', keepalive: true,
+        headers: { Authorization: `Bearer ${jwtState.jwt}` } }).catch(() => undefined);
+    }
     clearSemiJwt();
     clearLoginSession();
     clearWalletCapabilityCache();
     if (privyAuth) {
       await privyLogout();
     }
-  }, [authSource, userId, evmAddress, privyAuth, privyLogout]);
+  }, [authSource, userId, evmAddress, jwtState.jwt, privyAuth, privyLogout]);
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
     if (authSource === 'privy') return privyToken();
