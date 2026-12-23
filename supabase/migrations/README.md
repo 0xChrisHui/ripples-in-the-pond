@@ -97,7 +97,7 @@ Migration 文件按 **Phase** 分子目录（目录文件数 ≤ 8 硬线触发�
 - `071_material_reconcile_fairness.sql` — 自付原曲：公平轮转，凭证过期未用即释放
 - `072_draft_expiry_and_cleanup.sql` — 过期草稿不能铸造；定期清理
 
-> P29 必须**先执行迁移、再上线代码**；旧代码与新函数兼容。2026-12-22 已在隔离 PostgreSQL 17.12 从 001 起整链执行并通过专项（`scripts/p29/postgres/cases.sql`），尚未在生产执行。
+> P29 必须**先执行迁移、再上线代码**；旧代码与新函数兼容。2026-12-22 已在隔离 PostgreSQL 17.12 从 001 起整链执行并通过专项（`scripts/p29/postgres/cases.sql`）；同日已在生产执行并逐条读回。
 
 ## 新人第一次建库
 

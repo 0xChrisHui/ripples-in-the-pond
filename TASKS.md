@@ -752,3 +752,10 @@ findings 状态更新：`reviews/phase-6-findings-tracker.md`（7 项 deferred-j
 - [x] 065–069 正式迁移与逐条读回通过，迁移后 H7 回读通过。[生产发布记录](playbook/phase-26/02-verification.md#2026-11-22-生产发布)
 - [ ] 核对 `main` 与官网生产部署。
 - [P26 维修清单](playbook/phase-26/01-review-backlog.md) · [验收记录](playbook/phase-26/02-verification.md) · [收尾计划](playbook/phase-26/03-closeout-plan.md)。
+
+### P29 两次审查的集中优化（2026-12-22）
+
+- [x] D / F / E / U 逐项处理，本地验证通过（[结果](playbook/phase-29/01-results.md)）。
+- [x] 2026-12-22 用户授权上线：生产库执行迁移 070–072 并读回 → 推送 `aaf19362` → 线上检查通过；U17、U18 与文案按现状上线。
+- [ ] 真机目验：iPhone 声音、高刷屏流畅度、登录后页面、真实钱包取消与恢复。
+- [ ] 单独一步：依赖漏洞升级（E02）；U36 镜像同步；核对 cron-job.org 是否登记 ETH 唱片两个任务（D23）。
